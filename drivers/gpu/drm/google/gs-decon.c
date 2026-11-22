@@ -259,6 +259,26 @@ static const struct drm_display_mode hk3_decon_modes[] = {
 	HK3_DECON_MODE(120),
 };
 
+/* KM4's active timings, from Google's public Komodo panel source. */
+#define KOMODO_DECON_MODE(hz) { \
+	.clock = (1344 + 80 + 24 + 42) * (2992 + 12 + 4 + 22) * (hz) / 1000, \
+	.hdisplay = 1344, \
+	.hsync_start = 1344 + 80, \
+	.hsync_end = 1344 + 80 + 24, \
+	.htotal = 1344 + 80 + 24 + 42, \
+	.vdisplay = 2992, \
+	.vsync_start = 2992 + 12, \
+	.vsync_end = 2992 + 12 + 4, \
+	.vtotal = 2992 + 12 + 4 + 22, \
+	.width_mm = 70, \
+	.height_mm = 156, \
+	.type = DRM_MODE_TYPE_DRIVER, \
+}
+
+static const struct drm_display_mode komodo_decon_modes[] = {
+	KOMODO_DECON_MODE(60),
+};
+
 struct gs_decon_soc_data {
 	const struct drm_display_mode *modes;
 	unsigned int num_modes;
@@ -301,6 +321,19 @@ static const struct gs_decon_soc_data gs101_decon_data = {
 static const struct gs_decon_soc_data zumapro_decon_data = {
 	.modes = tegu_decon_modes,
 	.num_modes = ARRAY_SIZE(tegu_decon_modes),
+	.image_size_reg = 0x001c,
+	.source_offset_reg = 0x0018,
+	.shadow_update_mask = SHD_REG_UP_REQ_FLIP(0x3fff),
+	.separate_source_height = true,
+	.padded_pitch = true,
+	.start_hw_trigger = true,
+	.floors_optional = true,
+};
+
+/* Komodo's bootloader handoff was measured on-device at 1344x2992. */
+static const struct gs_decon_soc_data komodo_decon_data = {
+	.modes = komodo_decon_modes,
+	.num_modes = ARRAY_SIZE(komodo_decon_modes),
 	.image_size_reg = 0x001c,
 	.source_offset_reg = 0x0018,
 	.shadow_update_mask = SHD_REG_UP_REQ_FLIP(0x3fff),
@@ -1639,6 +1672,7 @@ static const struct of_device_id gs_decon_of_match[] = {
 	{ .compatible = "google,gs101-decon", .data = &gs101_decon_data },
 	{ .compatible = "google,gs201-decon", .data = &gs201_decon_data },
 	{ .compatible = "google,zuma-decon", .data = &zuma_decon_data },
+	{ .compatible = "google,zumapro-komodo-decon", .data = &komodo_decon_data },
 	{ .compatible = "google,zumapro-decon", .data = &zumapro_decon_data },
 	{ /* sentinel */ }
 };
