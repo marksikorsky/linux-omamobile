@@ -98,7 +98,15 @@
 	};
 
 	chosen {
-		bootargs = "clk_ignore_unused pd_ignore_unused panic=10 mem_sleep_default=s2idle";
+		/*
+		 * ABL keeps these and appends its own after them, ending in
+		 * console=null; it drops console= from the vendor_boot command
+		 * line (hito 1). Both console= entries are then registered:
+		 * printk reaches tty0 (fbcon) once a framebuffer exists, and
+		 * /dev/console is whichever registered console matches first
+		 * (ttynull is not built).
+		 */
+		bootargs = "console=tty0 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused panic=10 mem_sleep_default=s2idle";
 	};
 
 	komodo_gpu_opp: opp-table-gpu {
