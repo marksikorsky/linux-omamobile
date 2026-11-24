@@ -106,7 +106,28 @@
 		 * /dev/console is whichever registered console matches first
 		 * (ttynull is not built).
 		 */
-		bootargs = "console=tty0 fbcon=font:TER16x32 clk_ignore_unused pd_ignore_unused panic=10 mem_sleep_default=s2idle";
+		bootargs = "console=tty0 fbcon=font:TER16x32 gs_decon.stage=1 clk_ignore_unused pd_ignore_unused panic=10 mem_sleep_default=s2idle";
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
+		/*
+		 * ABL's buffer, still scanned out by DPP0 at handover
+		 * (RDMA_BASEADDR 0xfac00000, 1344x2992, PR #914 BRINGUP-M1
+		 * stage 0). Its size is exactly the reservation below, so the
+		 * stride is 1344 * 4. The panel is DSI command mode and ABL
+		 * leaves DECON0's trigger masked: new frames reach it only
+		 * once gs-decon stage 1 (gs_decon.stage=1 above) starts the
+		 * trigger. Stage 1 does not take the display from simpledrm.
+		 */
+		framebuffer0: framebuffer {
+			compatible = "simple-framebuffer";
+			memory-region = <&komodo_boot_fb>;
+			width = <1344>;
+			height = <2992>;
+			stride = <(1344 * 4)>;
+			format = "a8r8g8b8";
+		};
 	};
 
 	komodo_gpu_opp: opp-table-gpu {
