@@ -63,7 +63,6 @@
 		startup-delay-us = <150000>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&komodo_wlan_reg_on_pins>;
-		status = "disabled";
 	};
 
 	/* The phone reports package mode 0; Google's tuple identifies FOPLP. */
@@ -161,6 +160,17 @@
 			size = <0x04000000>;
 			alignment = <0x0 0x00200000>;
 			alloc-ranges = <0x0 0xc4000000 0x10000000>;
+		};
+
+		/*
+		 * Every DMA buffer of the Wi-Fi chip comes from this pool, as on
+		 * tegu (Pixel 9a): driver bugs stay out of the rest of RAM.
+		 */
+		komodo_wifi_dma_pool: wifi-dma-pool {
+			compatible = "restricted-dma-pool";
+			size = <0x01000000>;
+			alignment = <0x0 0x00200000>;
+			alloc-ranges = <0x0 0x80000000 0x40000000>;
 		};
 
 	};
@@ -344,7 +354,7 @@
 
 	komodo_wlan_reg_on_pins: wlan-reg-on-pins {
 		samsung,pins = "gph3-4";
-		samsung,pin-function = <2>;
+		samsung,pin-function = <1>;
 		samsung,pin-pud = <0>;
 		samsung,pin-con-pdn = <3>;
 		samsung,pin-pud-pdn = <0>;
@@ -486,7 +496,7 @@
 };
 
 &pcie_1 {
-	status = "disabled";
+	status = "okay";
 	max-link-speed = <3>;
 
 	pcie@0,0 {
@@ -500,19 +510,18 @@
 		vpcie3v3-supply = <&wlan_reg_on>;
 		aspm-no-l0s;
 		aspm-no-l1;
-		status = "disabled";
 
 		wifi@0,0 {
 			compatible = "pci14e4,4438";
 			reg = <0x10000 0x0 0x0 0x0 0x0>;
 			brcm,board-type = "google,zumapro-komodo";
-			status = "disabled";
+			memory-region = <&komodo_wifi_dma_pool>;
 		};
 	};
 };
 
 &pcie_1_phy {
-	status = "disabled";
+	status = "okay";
 };
 
 /*
