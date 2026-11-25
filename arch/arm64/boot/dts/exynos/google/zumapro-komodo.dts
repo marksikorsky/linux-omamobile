@@ -305,6 +305,11 @@
 	status = "okay";
 };
 
+/* PERIC1's GPIO clock, for the Bluetooth latch clock on gpp24-3. */
+&cmu_peric1 {
+	status = "okay";
+};
+
 &sysreg_apm {
 	status = "okay";
 };
@@ -330,6 +335,28 @@
 
 &pinctrl_custom_alive {
 	status = "okay";
+
+	/* BT_REG_ON (gpn8-0) and BT_DEV_WAKE (gpn9-0), stock dtbo fragment 30 */
+	komodo_bt_power: bt-power-pins {
+		samsung,pins = "gpn8-0", "gpn9-0";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <0>;
+	};
+};
+
+/*
+ * Only for BT_HOST_WAKE (gpa5-6, stock dtbo fragment 31). gpa5-0..2 are the
+ * modem's lines; nothing here requests them.
+ */
+&pinctrl_far_alive {
+	status = "okay";
+
+	komodo_bt_host_wake: bt-host-wake-pins {
+		samsung,pins = "gpa5-6";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
+	};
 };
 
 &pinctrl_peric0 {
@@ -346,6 +373,21 @@
 		samsung,pins = "gpp1-1";
 		samsung,pin-function = <1>;
 		samsung,pin-val = <0>;
+	};
+};
+
+/*
+ * The clock of the flip-flop that latches BT_REG_ON (gpp24-3, stock dtbo
+ * fragment 33). Input until hci_bcm requests it as an output.
+ */
+&pinctrl_peric1 {
+	status = "okay";
+
+	komodo_bt_ble_dbo: bt-ble-dbo-pins {
+		samsung,pins = "gpp24-3";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_INPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <0>;
 	};
 };
 
@@ -367,6 +409,20 @@
 	#interrupt-cells = <2>;
 	interrupts = <GIC_SPI 28 IRQ_TYPE_LEVEL_HIGH>,
 		     <GIC_SPI 29 IRQ_TYPE_LEVEL_HIGH>;
+};
+
+/* Bluetooth's host wake (gpa5-6); one SPI per pin, 60-67 as in stock's DTB. */
+&gpa5 {
+	interrupt-controller;
+	#interrupt-cells = <2>;
+	interrupts = <GIC_SPI 60 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 61 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 62 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 63 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 64 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 65 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 66 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 67 IRQ_TYPE_LEVEL_HIGH>;
 };
 
 &gpa6 {
@@ -522,6 +578,39 @@
 
 &pcie_1_phy {
 	status = "okay";
+};
+
+/*
+ * Bluetooth: the BCM4390's Bluetooth half on the APM's USI1 UART
+ * (0x155d0000, stock's serial_18, /dev/ttySAC18 on Android), as stock's
+ * dtbo (fragments 30-35, "goog,nitrous"): BT_REG_ON gpn8-0 behind the
+ * flip-flop clocked by gpp24-3 (ble-dbo), BT_DEV_WAKE gpn9-0, BT_HOST_WAKE
+ * gpa5-6 active high. The same wiring as tegu (Pixel 9a). The UART pads
+ * need no pinctrl here: stock describes none for serial_18, and gpa3, the
+ * pads of zuma's uart18_bus, is the modem PMIC's bit-banged SPMI on komodo.
+ * Stock runs the link at 4 Mbaud; 3 Mbaud, as on tegu, to start with.
+ * btbcm wants the owner's stock patch (vendor firmware/brcm/BCM_200.hcd,
+ * BCM4390B1) as brcm/BCM.google,zumapro-komodo.hcd; it is never shipped.
+ */
+&usi_apm1 {
+	status = "okay";
+};
+
+&uart18 {
+	status = "okay";
+
+	bluetooth {
+		compatible = "brcm,bcm4390-bt", "brcm,bcm4389-bt";
+		pinctrl-names = "default";
+		pinctrl-0 = <&komodo_bt_power &komodo_bt_ble_dbo &komodo_bt_host_wake>;
+		max-speed = <3000000>;
+		shutdown-gpios = <&gpn8 0 GPIO_ACTIVE_HIGH>;
+		device-wakeup-gpios = <&gpn9 0 GPIO_ACTIVE_HIGH>;
+		brcm,ble-dbo-gpios = <&gpp24 3 GPIO_ACTIVE_HIGH>;
+		interrupt-parent = <&gpa5>;
+		interrupts = <6 IRQ_TYPE_EDGE_RISING>;
+		interrupt-names = "host-wakeup";
+	};
 };
 
 /*
