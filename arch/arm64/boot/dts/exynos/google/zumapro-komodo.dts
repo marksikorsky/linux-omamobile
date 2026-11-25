@@ -2,8 +2,8 @@
 /*
  * Google Pixel 9 Pro XL (komodo) board identification.
  *
- * Boot, storage, display and USB2 paths are described here. Experimental
- * touch, Type-C, WLAN and GPU devices remain disabled.
+ * Boot, storage, display, USB2 and touch paths are described here.
+ * Experimental Type-C, WLAN and GPU devices remain disabled.
  */
 
 /dts-v1/;
@@ -215,7 +215,7 @@
 	status = "okay";
 };
 
-/* ACPM owns the PMIC rails used by the USB2 PHY and the disabled touch node. */
+/* ACPM owns the PMIC rails used by the USB2 PHY and the touchscreen. */
 &acpm_ipc {
 	status = "okay";
 
@@ -402,7 +402,6 @@
 		reset-gpios = <&gpp1 1 GPIO_ACTIVE_LOW>;
 		avdd-supply = <&touch_avdd>;
 		vdd-supply = <&touch_vdd>;
-		status = "disabled";
 	};
 };
 
