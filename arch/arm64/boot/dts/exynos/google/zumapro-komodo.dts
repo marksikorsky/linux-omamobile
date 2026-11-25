@@ -175,6 +175,17 @@
 	status = "okay";
 };
 
+/*
+ * Reboot reason for the bootloader: SYSIP_DAT0 (PMU + 0x810), 0xfc =
+ * bootloader (fastboot), 0x00 = normal, as on zuma husky/akita and zumapro
+ * tegu/comet. A cold PSCI reset clears the register before ABL reads it,
+ * so "reboot bootloader" also needs reboot=warm (PSCI SYSTEM_RESET2) on
+ * the command line; the device package adds it.
+ */
+&reboot_mode {
+	status = "okay";
+};
+
 /* The watchdog clocks are supplied by these disabled-by-default CMUs. */
 &cmu_top {
 	status = "okay";
