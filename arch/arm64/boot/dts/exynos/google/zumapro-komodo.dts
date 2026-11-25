@@ -382,6 +382,22 @@
 			try-power-role = "sink";
 		};
 	};
+
+	/*
+	 * The MAX77779 fuel gauge (stock DTBO entry board_id 0x60806:
+	 * max77779fg@36 on hsi2c_6, "maxim,max77779fg-i2c"). Read-only:
+	 * max77779_battery writes no register and refuses a gauge whose
+	 * firmware model is not ready. The 2 mOhm shunt is the MAX77779
+	 * reference value used on the Pixel 9a (tegu); check it against
+	 * charge_full_design (stock google,chg-battery-capacity = 4942 mAh).
+	 * No power-supplies link yet: the charger node does not exist, and
+	 * a link to a missing supply defers the probe forever.
+	 */
+	fuel-gauge@36 {
+		compatible = "maxim,max77779-fg";
+		reg = <0x36>;
+		shunt-resistor-micro-ohms = <2000>;
+	};
 };
 
 &usi2_hsi0 {
