@@ -283,6 +283,63 @@
 			};
 		};
 	};
+
+	/*
+	 * The AoC's sensor rails, stock dtbo fragment 7 (sensor_1v8 = LDO7S
+	 * "L7S_SENSORS", sensor_3v3 = LDO5S "L5S_PROX"), as on tegu.
+	 */
+	pmic-2 {
+		compatible = "samsung,s2mpg15-pmic";
+
+		regulators {
+			komodo_sensor_3v3: ldo5s {
+				regulator-name = "sensor-3v3";
+			};
+
+			komodo_sensor_1v8: ldo7s {
+				regulator-name = "sensor-1v8";
+			};
+		};
+	};
+};
+
+/*
+ * The AoC (Always-on Compute), the audio and sensor DSP. Its firmware is
+ * the owner's own signed vendor/firmware/aoc.bin, installed as
+ * aoc-komodo.bin and authenticated by the GSA; Trusty's hwmgr.aoc starts
+ * it. Board config "KM4", id 0x40802, rev 0x10000 and GNSS type 2 are
+ * stock dtbo fragments 104 and 121. Nothing here starts the AoC: its
+ * drivers are modules that only the start script loads, in order.
+ */
+&aoc {
+	memory-region = <&aoc_reserved>;
+	firmware-name = "aoc-komodo.bin";
+	google,board-id = <0x40802>;
+	google,board-rev = <0x10000>;
+	google,gnss-type = <2>;
+	sensor-1v8-supply = <&komodo_sensor_1v8>;
+	sensor-3v3-supply = <&komodo_sensor_3v3>;
+	status = "okay";
+};
+
+&aoc_mbox_a32 {
+	status = "okay";
+};
+
+&aoc_mbox_f1 {
+	status = "okay";
+};
+
+&aoc_mbox_p6 {
+	status = "okay";
+};
+
+&gsa {
+	status = "okay";
+};
+
+&trusty {
+	status = "okay";
 };
 
 &ap2apm_mailbox {
