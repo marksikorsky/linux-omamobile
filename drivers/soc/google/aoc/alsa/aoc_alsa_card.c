@@ -2001,6 +2001,13 @@ static int aoc_card_late_probe(struct snd_soc_card *card)
 	return 0;
 }
 
+/* AoC firmware whose deep-buffer entry point drops the data written before the start */
+static const struct of_device_id aoc_drops_prefill_match[] = {
+	{ .compatible = "google,zuma-aoc" },
+	{ .compatible = "google,zumapro-aoc" },
+	{ }
+};
+
 static int snd_aoc_init(struct aoc_chip *chip)
 {
 	int i;
@@ -2070,8 +2077,11 @@ static int snd_aoc_init(struct aoc_chip *chip)
 
 	of_node_put(aoc_node);
 
-	/* Only the zuma AoC firmware drops the pre-start playback data; gs201 is left as it was. */
-	aoc_node = of_find_compatible_node(NULL, NULL, "google,zuma-aoc");
+	/*
+	 * Only the zuma and zumapro AoC firmware drops the pre-start playback
+	 * data; gs201 is left as it was.
+	 */
+	aoc_node = of_find_matching_node(NULL, aoc_drops_prefill_match);
 	chip->deep_buffer_drops_prefill = !!aoc_node;
 	of_node_put(aoc_node);
 	return 0;
