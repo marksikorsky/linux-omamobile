@@ -170,6 +170,21 @@
 	status = "okay";
 };
 
+/*
+ * DSIM0 as a DSI host for DCS commands only (gs-dsim-cmd): the KM4 runs as
+ * ABL left it, with no reset or supply control and no port to DECON0, so
+ * gs-decon keeps its own 60 Hz handoff. Nothing is sent to the panel until
+ * gs_dsim_cmd.allow_tx=1.
+ */
+&dsi0 {
+	status = "okay";
+
+	panel@0 {
+		compatible = "google,km4";
+		reg = <0>;
+	};
+};
+
 /* Service both boot-enabled cluster watchdogs during early Linux startup. */
 &pmu_system_controller {
 	status = "okay";
