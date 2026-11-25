@@ -397,6 +397,18 @@
 		compatible = "maxim,max77779-fg";
 		reg = <0x36>;
 		shunt-resistor-micro-ohms = <2000>;
+		power-supplies = <&komodo_charger>;
+	};
+
+	/*
+	 * The MAX77779 switching charger (stock max77779chrg@69). The driver
+	 * leaves the charge current, voltage and input limit as the
+	 * bootloader set them and only reports them; it writes CHG_CNFG_00
+	 * only when userspace sets charge_behaviour (inhibit-charge/auto).
+	 */
+	komodo_charger: charger@69 {
+		compatible = "maxim,max77779-charger";
+		reg = <0x69>;
 	};
 };
 
