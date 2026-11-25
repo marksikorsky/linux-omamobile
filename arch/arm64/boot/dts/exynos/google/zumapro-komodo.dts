@@ -130,9 +130,12 @@
 		};
 	};
 
+	/*
+	 * Only the two levels PR #914 ran Panthor at on komodo; higher ones
+	 * need the stock DVFS table and thermal limits first.
+	 */
 	komodo_gpu_opp: opp-table-gpu {
 		compatible = "operating-points-v2";
-		status = "disabled";
 
 		opp-150000000 {
 			opp-hz = /bits/ 64 <150000000>;
@@ -512,12 +515,21 @@
 	status = "disabled";
 };
 
+/*
+ * Mali-G715 on Panthor, as PR #914's gpu-test overlay enabled it: G3D is
+ * left powered by the bootloader (no power domain yet, pd_ignore_unused).
+ * Panthor is =m: load it only on purpose (blacklist + a guarded modprobe).
+ */
+&cmu_g3d {
+	status = "okay";
+};
+
 &gpu {
 	clocks = <&acpm_ipc ZUMAPRO_CLK_ACPM_GPU>,
 		 <&cmu_g3d CLK_GOUT_G3D_COREGROUP>,
 		 <&cmu_g3d CLK_GOUT_G3D_STACKS>;
 	operating-points-v2 = <&komodo_gpu_opp>;
-	status = "disabled";
+	status = "okay";
 };
 
 &ramoops_reserved {
