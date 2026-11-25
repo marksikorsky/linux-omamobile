@@ -330,7 +330,13 @@ static const struct gs_decon_soc_data zumapro_decon_data = {
 	.floors_optional = true,
 };
 
-/* Komodo's bootloader handoff was measured on-device at 1344x2992. */
+/*
+ * Komodo's bootloader handoff was measured on-device at 1344x2992. The DT
+ * keeps a simple-framebuffer on the same buffer as a fallback for when
+ * gs-decon does not take the display (stage 1, a failed probe): hold its
+ * aperture after evicting simpledrm, as on raven, so that a simpledrm
+ * probing later does not register a second, phantom output.
+ */
 static const struct gs_decon_soc_data komodo_decon_data = {
 	.modes = komodo_decon_modes,
 	.num_modes = ARRAY_SIZE(komodo_decon_modes),
@@ -341,6 +347,7 @@ static const struct gs_decon_soc_data komodo_decon_data = {
 	.padded_pitch = true,
 	.start_hw_trigger = true,
 	.floors_optional = true,
+	.hold_boot_fb = true,
 };
 
 /* G3 shares G4's CAL (cal_9865) and DECON0 registers. */
