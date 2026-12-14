@@ -449,9 +449,9 @@
 
 /*
  * The Samsung S5400 modem on pcie_0, disabled. Lines from stock's cpif node
- * for this board (dtbo entry 0, board 0x40701, MP1.0; factory build
- * CP4A.261105.040.A1): unlike the 9a and the 10a, Komodo routes them to
- * gph0/gph1 (HSI1), gpa0, gpa6 and gpa7, and has no partial-reset line.
+ * for this board (dtbo entry 34, board 0x60806 rev 0x10000, the one
+ * androidboot.cdt_hwid names; factory build CP4A.261105.040.A1): the same
+ * pins as the 9a and the 10a, with the 10a's partial reset (gpp21-6).
  * The memory window is the 10a's (stock's pcie_0 fragment: PCI 0x40000000
  * = CPU 0x40000000, the doorbell at BAR0) and the shared memory the 9a's.
  * Raw levels, as Google's CPIF drives them. An overlay enables the
@@ -465,17 +465,18 @@
 	modem {
 		compatible = "samsung,s5400-modem";
 		memory-region = <&cp_rmem>, <&cp_msi_rmem>, <&cp_rmem_1>;
-		ap2cp-pda-active-gpios = <&gph1 0 GPIO_ACTIVE_HIGH>;
-		ap2cp-cp-pwr-on-gpios = <&gph1 2 GPIO_ACTIVE_HIGH>;
-		ap2cp-nreset-gpios = <&gph1 7 GPIO_ACTIVE_HIGH>;
-		ap2cp-cp-wrst-gpios = <&gph1 1 GPIO_ACTIVE_HIGH>;
-		ap2cp-pm-wrst-gpios = <&gpa0 2 GPIO_ACTIVE_HIGH>;
-		ap2cp-wakeup-gpios = <&gph0 2 GPIO_ACTIVE_HIGH>;
-		ap2cp-dump-noti-gpios = <&gph0 3 GPIO_ACTIVE_HIGH>;
-		cp2ap-cp-wrst-gpios = <&gpa0 1 GPIO_ACTIVE_HIGH>;
-		cp2ap-ps-hold-gpios = <&gpa6 4 GPIO_ACTIVE_HIGH>;
-		cp2ap-wakeup-gpios = <&gpa6 5 GPIO_ACTIVE_HIGH>;
-		cp2ap-phone-active-gpios = <&gpa7 0 GPIO_ACTIVE_HIGH>;
+		ap2cp-pda-active-gpios = <&gpp16 2 GPIO_ACTIVE_HIGH>;
+		ap2cp-cp-pwr-on-gpios = <&gpp12 2 GPIO_ACTIVE_HIGH>;
+		ap2cp-nreset-gpios = <&gpp12 3 GPIO_ACTIVE_HIGH>;
+		ap2cp-cp-wrst-gpios = <&gpp16 3 GPIO_ACTIVE_HIGH>;
+		ap2cp-pm-wrst-gpios = <&gpp8 3 GPIO_ACTIVE_HIGH>;
+		ap2cp-wakeup-gpios = <&gpp16 0 GPIO_ACTIVE_HIGH>;
+		ap2cp-dump-noti-gpios = <&gpp16 1 GPIO_ACTIVE_HIGH>;
+		ap2cp-partial-rst-gpios = <&gpp21 6 GPIO_ACTIVE_HIGH>;
+		cp2ap-cp-wrst-gpios = <&gpa7 3 GPIO_ACTIVE_HIGH>;
+		cp2ap-ps-hold-gpios = <&gpa5 0 GPIO_ACTIVE_HIGH>;
+		cp2ap-wakeup-gpios = <&gpa5 1 GPIO_ACTIVE_HIGH>;
+		cp2ap-phone-active-gpios = <&gpa5 2 GPIO_ACTIVE_HIGH>;
 		status = "disabled";
 	};
 };
@@ -519,11 +520,25 @@
 };
 
 /*
- * Only for BT_HOST_WAKE (gpa5-6, stock dtbo fragment 31). gpa5-0..2 are the
- * modem's lines; nothing here requests them.
+ * BT_HOST_WAKE (gpa5-6, stock dtbo fragment 31), and the pulls of the
+ * modem's lines gpa5-0..2 as stock sets them (no pull on PS_HOLD and
+ * PHONE_ACTIVE, a pull-up on the wake line), as on the 10a: the bootloader
+ * leaves the bank pulled down, which hides the modem's lines.
  */
 &pinctrl_far_alive {
+	pinctrl-0 = <&komodo_cp2ap_float>, <&komodo_cp2ap_wakeup_up>;
+	pinctrl-names = "default";
 	status = "okay";
+
+	komodo_cp2ap_float: cp2ap-float-pins {
+		samsung,pins = "gpa5-0", "gpa5-2";
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+	};
+
+	komodo_cp2ap_wakeup_up: cp2ap-wakeup-up-pins {
+		samsung,pins = "gpa5-1";
+		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
+	};
 
 	komodo_bt_host_wake: bt-host-wake-pins {
 		samsung,pins = "gpa5-6";
@@ -571,6 +586,15 @@
  */
 &pinctrl_peric1 {
 	status = "okay";
+
+	/* The modem's partial reset, as stock's s5100_ap2cp_partial_rst_n */
+	komodo_cp_partial_rst: cp-partial-rst-pins {
+		samsung,pins = "gpp21-6";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
+		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
+	};
 
 	komodo_bt_ble_dbo: bt-ble-dbo-pins {
 		samsung,pins = "gpp24-3";
