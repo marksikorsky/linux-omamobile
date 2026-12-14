@@ -111,11 +111,30 @@
 #include <linux/uaccess.h>
 #include <linux/workqueue.h>
 
+#include <linux/of_address.h>
+
 #include "pcie-designware.h"
 
 static bool allow_hw;
 module_param(allow_hw, bool, 0444);
 MODULE_PARM_DESC(allow_hw, "Allow the debugfs steps and the modem driver to bring the link up (default: off)");
+
+/*
+ * Where the zumapro link's ELBI writes (RC mode, soft power reset, slave
+ * NAK) go: 0 before phy_power_on() (the PHY powered down, its clock on the
+ * oscillator), 1 inside it once the external PLL has locked, as Google's
+ * CAL, 2 after it. The second write of 0 hung the SoC about once in a
+ * thousand link power cycles (komodo).
+ */
+static int elbi_order = 2;
+module_param(elbi_order, int, 0644);
+MODULE_PARM_DESC(elbi_order, "zumapro ELBI writes: 0 before the PHY, 1 after its PLL locks (stock), 2 after phy_power_on (default: at 0 and 1 the power reset write hung the Pixel 9 Pro XL)");
+static bool markers = true;
+module_param(markers, bool, 0644);
+MODULE_PARM_DESC(markers, "print the cpbc: bring-up markers");
+
+void zuma_pcie_phy_set_pll_hook(void (*fn)(void *data), void *data);
+#define cpbc(fmt, ...) do { if (markers) pr_info("cpbc: " fmt, ##__VA_ARGS__); } while (0)
 
 static bool trace_lines;
 module_param(trace_lines, bool, 0644);
@@ -264,6 +283,7 @@ struct gs201_pcie_cp_data {
 };
 
 struct gs201_pcie_cp {
+	void __iomem *dbg_soc;		/* bring-up: the PHY's SOC block, read only */
 	struct device *dev;
 	struct dw_pcie pci;		/* only for the DBI helpers */
 	void __iomem *elbi;
@@ -1110,6 +1130,9 @@ static void cp_zuma_phy_off(struct gs201_pcie_cp *cp)
 	cp_elbi_write(cp, CP_ELBI_SOFT_RESET, val | CP_ELBI_SOFT_PWR_RESET);
 	phy_power_off(cp->phy);
 	cp->phy_on = false;
+	if (cp->dbg_soc)
+		cpbc("off soc clk_mode %#x clk_sel %#x\n",
+			readl(cp->dbg_soc + 0x4000), readl(cp->dbg_soc + 0x4004));
 }
 
 /*
@@ -1215,14 +1238,57 @@ static int cp_link_settle(struct gs201_pcie_cp *cp, unsigned int speed,
 	return 0;
 }
 
+
+static void cp_zuma_elbi_reset(struct gs201_pcie_cp *cp)
+{
+	cpbc("2 elbi (order %d)\n", elbi_order);
+	if (cp->dbg_soc)
+		cpbc("2s soc clk_mode %#x clk_sel %#x\n",
+		     readl(cp->dbg_soc + 0x4000), readl(cp->dbg_soc + 0x4004));
+	cpbc("2a type\n");
+	cp_elbi_write(cp, CP_ELBI_DEVICE_TYPE, CP_ELBI_DEVICE_TYPE_RC);
+	cpbc("2b rst all\n");
+	cp_elbi_write(cp, CP_ELBI_SOFT_RESET, CP_ELBI_SOFT_RESET_ALL);
+	cpbc("2c rst pwr\n");
+	cp_elbi_write(cp, CP_ELBI_SOFT_RESET,
+		      CP_ELBI_SOFT_RESET_ALL & ~CP_ELBI_SOFT_PWR_RESET);
+	udelay(10);
+	cpbc("2d rst all\n");
+	cp_elbi_write(cp, CP_ELBI_SOFT_RESET, CP_ELBI_SOFT_RESET_ALL);
+	udelay(10);
+	cpbc("2e nak\n");
+	cp_elbi_write(cp, CP_ELBI_SLV_PEND_SEL_NAK, 1);
+}
+
+static void cp_zuma_elbi_hook(void *data)
+{
+	cp_zuma_elbi_reset(data);
+}
+
+/* The PHY powered on with the ELBI writes where order says */
+static int cp_zuma_phy_on(struct gs201_pcie_cp *cp, int order)
+{
+	int ret;
+
+	if (order == 0)
+		cp_zuma_elbi_reset(cp);
+	zuma_pcie_phy_set_pll_hook(order == 1 ? cp_zuma_elbi_hook : NULL, cp);
+	cpbc("3 phy_power_on\n");
+	ret = phy_power_on(cp->phy);	/* power-down clear, CAL, lock checks */
+	zuma_pcie_phy_set_pll_hook(NULL, NULL);
+	if (ret)
+		return ret;
+	cp->phy_on = true;
+	if (order == 2)
+		cp_zuma_elbi_reset(cp);
+	return 0;
+}
+
 /*
  * zumapro: exynos_pcie_rc_poweron() and _establish_link() up to the LTSSM.
  * The CAL writes RC mode, the soft power reset and the slave NAK in the
  * middle of its PHY configuration, after the external PLL has locked; the
- * PHY driver leaves ELBI to the host, so they come first, as pcie-gs201.c
- * does on zuma's Wi-Fi link. ELBI is clocked here: the PHY is out of
- * isolation, and it is powered down with its input clock on the
- * oscillator (boot, or the last phy_power_off()).
+ * PHY driver calls back here at that point (elbi_order=1).
  */
 static int cp_zuma_link_prepare(struct gs201_pcie_cp *cp, unsigned int speed)
 {
@@ -1230,19 +1296,10 @@ static int cp_zuma_link_prepare(struct gs201_pcie_cp *cp, unsigned int speed)
 	u32 val;
 	int ret;
 
-	cp_elbi_write(cp, CP_ELBI_DEVICE_TYPE, CP_ELBI_DEVICE_TYPE_RC);
-	cp_elbi_write(cp, CP_ELBI_SOFT_RESET, CP_ELBI_SOFT_RESET_ALL);
-	cp_elbi_write(cp, CP_ELBI_SOFT_RESET,
-		      CP_ELBI_SOFT_RESET_ALL & ~CP_ELBI_SOFT_PWR_RESET);
-	fsleep(10);
-	cp_elbi_write(cp, CP_ELBI_SOFT_RESET, CP_ELBI_SOFT_RESET_ALL);
-	fsleep(10);
-	cp_elbi_write(cp, CP_ELBI_SLV_PEND_SEL_NAK, 1);
-
-	ret = phy_power_on(cp->phy);	/* power-down clear, CAL, lock checks */
+	ret = cp_zuma_phy_on(cp, elbi_order);
 	if (ret)
 		return ret;
-	cp->phy_on = true;
+	cpbc("4 phy on, dbi\n");
 
 	/* "EQ off" before PERST# release, as Google (again in cp_setup_dbi()) */
 	dw_pcie_writel_dbi(pci, GEN3_RELATED_OFF, 0x12000);
@@ -1349,6 +1406,7 @@ static int cp_link_up(struct gs201_pcie_cp *cp, unsigned int speed,
 	u8 cap;
 	int ret;
 
+	cpbc("1 link_up\n");
 	if (cp->has_lines && !cp->cp_powered)
 		dev_warn(cp->dev, "modem not powered (cp_on): expect no link\n");
 
@@ -2026,6 +2084,48 @@ static ssize_t cp_ctl_write(struct file *file, const char __user *ubuf,
 			ret = -EINVAL;
 		else
 			ret = cp_link_up(cp, speed, width);
+	} else if (!strncmp(cmd, "stress", 6)) {
+		unsigned int n = 0, i;
+		int order = elbi_order;
+		bool m = markers;
+
+		/*
+		 * The link power cycle's controller part, n times, with the
+		 * modem's PERST# held: ELBI writes, PHY on, PHY off.
+		 */
+		if (sscanf(cmd + 6, " %u %d", &n, &order) < 1 || order < 0 || order > 2) {
+			ret = -EINVAL;
+		} else if (cp->link_up || cp->phy_on) {
+			ret = -EBUSY;
+		} else {
+			if (!cp->phy_inited) {
+				gpiod_direction_output(cp->perst, 1);
+				if (cp->pins_active)
+					ret = pinctrl_select_state(cp->pinctrl, cp->pins_active);
+				if (!ret) {
+					phy_set_bus_width(cp->phy, cp->num_lanes);
+					ret = phy_init(cp->phy);
+				}
+				if (!ret) {
+					cp_dbi_allow(cp, true);
+					cp->phy_inited = true;
+				}
+			}
+			markers = false;
+			dev_info(cp->dev, "stress: %u cycles, ELBI order %d\n", n, order);
+			for (i = 0; !ret && i < n; i++) {
+				gpiod_direction_output(cp->perst, 1);
+				ret = cp_zuma_phy_on(cp, order);
+				if (!ret)
+					cp_zuma_phy_off(cp);
+				if (i % 200 == 199) {
+					pr_info("cpbc: stress %u/%u (order %d)\n", i + 1, n, order);
+					cond_resched();
+				}
+			}
+			markers = m;
+			dev_info(cp->dev, "stress: %u cycles done (%d)\n", i, ret);
+		}
 	} else if (!strcmp(cmd, "link_down")) {
 		cp_link_down(cp);
 	} else if (!strcmp(cmd, "atu")) {
@@ -2350,6 +2450,15 @@ static int gs201_pcie_cp_probe(struct platform_device *pdev)
 	of_property_read_u32(np, "num-lanes", &cp->num_lanes);
 
 	cp->phy = devm_phy_get(dev, "pcie");
+	{
+		/* bring-up: map the PHY's SOC block to log its clock select */
+		struct device_node *pn = of_parse_phandle(dev->of_node, "phys", 0);
+		int i = pn ? of_property_match_string(pn, "reg-names", "soc") : -1;
+
+		if (i >= 0)
+			cp->dbg_soc = of_iomap(pn, i);
+		of_node_put(pn);
+	}
 	if (IS_ERR(cp->phy))
 		return dev_err_probe(dev, PTR_ERR(cp->phy), "no PHY\n");
 

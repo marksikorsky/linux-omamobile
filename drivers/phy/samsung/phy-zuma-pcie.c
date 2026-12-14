@@ -600,8 +600,26 @@ static void zuma_pcie_phy_x2_pwrdn_clear(struct zuma_pcie_phy *zp)
 }
 
 /* exynos_pcie_rc_pcie_phy_config(), channel 0, two lanes, less its ELBI writes */
+/*
+ * The host's ELBI writes (RC mode, the soft power reset, slave NAK), which
+ * Google's CAL makes inside exynos_pcie_rc_pcie_phy_config() once the
+ * external PLL has locked: the host registers them here to run at that
+ * point (pcie-gs201-cp elbi_order=1).
+ */
+void zuma_pcie_phy_set_pll_hook(void (*fn)(void *data), void *data);
+static void (*zuma_x2_pll_hook)(void *data);
+static void *zuma_x2_pll_hook_data;
+
+void zuma_pcie_phy_set_pll_hook(void (*fn)(void *data), void *data)
+{
+	zuma_x2_pll_hook_data = data;
+	WRITE_ONCE(zuma_x2_pll_hook, fn);
+}
+EXPORT_SYMBOL_GPL(zuma_pcie_phy_set_pll_hook);
+
 static void zuma_pcie_phy_x2_config(struct zuma_pcie_phy *zp)
 {
+	void (*hook)(void *data) = READ_ONCE(zuma_x2_pll_hook);
 	void __iomem *pma_after_loop = zp->pma + ZUMA_X2_PMA_LANE_STRIDE;
 	unsigned int lane;
 	bool ext;
@@ -616,6 +634,8 @@ static void zuma_pcie_phy_x2_config(struct zuma_pcie_phy *zp)
 	ext = zuma_pcie_phy_wait(zp, "the external PLL lock", zp->udbg,
 				 ZUMA_X2_UDBG_EXT_PLL_STATUS,
 				 ZUMA_X2_UDBG_EXT_PLL_LOCK);
+	if (hook)
+		hook(zuma_x2_pll_hook_data);
 
 	zuma_pcie_phy_sel_ext_pll(zp);
 	zuma_pcie_phy_pma_reset(zp);
