@@ -1152,6 +1152,18 @@ static int power_on_cp(struct modem_ctl *mc)
  */
 static bool allow_poweroff;
 module_param(allow_poweroff, bool, 0644);
+
+/*
+ * keep_link_up: while the CP is ONLINE, answer its idle power-off requests
+ * as the full path does on the AP2CP_WAKEUP line (low, and high again at
+ * its wake) but leave the PCIe link and PHY up. On the Pixel 9 Pro XL the
+ * SoC hung within minutes of the idle link's power cycle (about once a
+ * second); the 9a's bring-up ran its "held, wakeup answered" mode without a
+ * hang or a CP fault (tegu MODEM-PLAN, keep_link_up 2). 0: Google's cycle.
+ */
+static int keep_link_up = 1;
+module_param(keep_link_up, int, 0644);
+MODULE_PARM_DESC(keep_link_up, "keep the CP link up while ONLINE (1), or power it off on request (0)");
 MODULE_PARM_DESC(allow_poweroff, "Let cbd power the modem off (default: off, the modem stays on until shutdown)");
 
 static int power_off_cp(struct modem_ctl *mc)
@@ -2021,6 +2033,14 @@ static int s5100_poweroff_pcie(struct modem_ctl *mc, bool force_off)
 		}
 	}
 
+	if (!force_off && keep_link_up && mc->phone_state == STATE_ONLINE) {
+		/* the CP's idle request, answered without taking the link down */
+		mif_gpio_set_value(&mc->cp_gpio[CP_GPIO_AP2CP_WAKEUP], 0, 5);
+		if (cpif_wake_lock_active(mc->ws))
+			cpif_wake_unlock(mc->ws);
+		goto exit;
+	}
+
 	set_pcie_msi_int(ld, false);
 
 	if (mc->device_reboot) {
@@ -2124,6 +2144,13 @@ int s5100_poweron_pcie(struct modem_ctl *mc, bool boot_on)
 	mif_debug("+++\n");
 	if (mc->pcie_powered_on &&
 			(s51xx_check_pcie_link_status(mc->pcie_ch_num) != 0)) {
+		if (keep_link_up && !boot_on) {
+			/* the link was held (keep_link_up): only the wake line */
+			if (!cpif_wake_lock_active(mc->ws))
+				cpif_wake_lock(mc->ws);
+			mif_gpio_set_value(&mc->cp_gpio[CP_GPIO_AP2CP_WAKEUP], 1, 5);
+			goto exit;
+		}
 		mif_info("Skip pci power on: already powered on\n");
 		goto exit;
 	}
