@@ -22,7 +22,9 @@
 #include <linux/i2c.h>
 #include <linux/math64.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/pm_runtime.h>
+#include <linux/property.h>
 #include <linux/regulator/consumer.h>
 #include <linux/unaligned.h>
 
@@ -40,6 +42,8 @@
 #define IMX386_REG_FRAME_COUNT		CCI_REG8(0x0005)
 #define IMX386_REG_CHIP_ID		CCI_REG16(0x0016)
 #define IMX386_CHIP_ID			0x0386
+#define IMX712_CHIP_ID			0x0712
+#define IMX858_CHIP_ID			0x0858
 #define IMX386_REG_EXPOSURE		CCI_REG16(0x0202)
 #define IMX386_REG_ANALOG_GAIN		CCI_REG16(0x0204)
 /* per colour channel: Gr, R, B, Gb (CCS) */
@@ -71,6 +75,11 @@
  * 512 wrap around.
  */
 #define IMX386_AGAIN_MAX		480
+/*
+ * IMX858: analogue gain = 1024 / (1024 - code), measured on the Pixel 9 Pro
+ * XL's ultrawide (1.30x and 1.77x at codes 240 and 448); 960 is 16x.
+ */
+#define IMX858_AGAIN_MAX		960
 /* Default frame rate: a longer frame leaves room for indoor exposures */
 #define IMX386_DEFAULT_FPS		30
 
@@ -146,12 +155,14 @@ static const char * const imx386_test_pattern_menu[] = {
 
 struct imx386 {
 	struct device *dev;
+	struct device *lens;		/* lens-focus device powered while streaming */
 	struct regmap *regmap;
 	struct v4l2_subdev sd;
 	struct media_pad pad;
 
 	struct clk *mclk;
 	struct gpio_desc *reset;
+	u16 chip_id;	/* IMX386 (Pixel 7 Pro) or IMX712 (Pixel 9a), from the compatible */
 	struct regulator *supplies[IMX386_NUM_SUPPLIES];
 	u32 delays_us[3];	/* after the last supply, after MCLK, after reset */
 	u32 max_line_mbps;	/* receiver's line throughput, MB/s; 0: none */
@@ -297,7 +308,7 @@ static int imx386_load_data(struct imx386 *s)
 	h = (const void *)s->fw->data;
 	if (le32_to_cpu(h->magic) != IMX386_FW_MAGIC ||
 	    le16_to_cpu(h->version) != IMX386_FW_VERSION ||
-	    le16_to_cpu(h->chip_id) != IMX386_CHIP_ID)
+	    le16_to_cpu(h->chip_id) != s->chip_id)
 		goto bad;
 
 	s->num_modes = le16_to_cpu(h->num_modes);
@@ -361,7 +372,7 @@ bad:
 static int imx386_check_link_freqs(struct imx386 *s)
 {
 	struct fwnode_handle *ep;
-	struct v4l2_fwnode_endpoint bus = { .bus_type = V4L2_MBUS_CSI2_DPHY };
+	struct v4l2_fwnode_endpoint bus = { .bus_type = V4L2_MBUS_UNKNOWN };
 	unsigned int i, j;
 	int ret;
 
@@ -373,6 +384,16 @@ static int imx386_check_link_freqs(struct imx386 *s)
 	fwnode_handle_put(ep);
 	if (ret)
 		return ret;
+
+	/*
+	 * D-PHY lanes, or C-PHY trios (the IMX858). The data file's link
+	 * frequency is half the lane rate or the trio's symbol rate.
+	 */
+	if (bus.bus_type != V4L2_MBUS_CSI2_DPHY &&
+	    bus.bus_type != V4L2_MBUS_CSI2_CPHY) {
+		v4l2_fwnode_endpoint_free(&bus);
+		return dev_err_probe(s->dev, -EINVAL, "not a CSI-2 endpoint\n");
+	}
 
 	/* Only modes whose link frequency the board allows are offered. */
 	for (i = 0; i < s->num_modes; i++) {
@@ -631,6 +652,7 @@ static int imx386_init_controls(struct imx386 *s)
 					m->frame_length / 2);
 	v4l2_ctrl_new_std(hdl, &imx386_ctrl_ops, V4L2_CID_ANALOGUE_GAIN,
 			  le16_to_cpu(h->again_min),
+			  s->chip_id == IMX858_CHIP_ID ? IMX858_AGAIN_MAX :
 			  min_t(u16, le16_to_cpu(h->again_max), IMX386_AGAIN_MAX),
 			  1, le16_to_cpu(h->again_min));
 	v4l2_ctrl_new_std(hdl, &imx386_ctrl_ops, V4L2_CID_DIGITAL_GAIN,
@@ -684,6 +706,47 @@ static int imx386_write_table(struct imx386 *s, const struct imx386_reg *regs,
 	return ret;
 }
 
+/*
+ * The focus actuator (lens-focus) stays powered while the sensor streams:
+ * its supplies are the camera module's (the Pixel 9 Pro XL's ultrawide).
+ * Best effort: a lens that doesn't come up doesn't stop the stream.
+ */
+static void imx386_lens_get(struct imx386 *s)
+{
+	struct device_node *np;
+	struct i2c_client *client;
+	int ret;
+
+	np = of_parse_phandle(s->dev->of_node, "lens-focus", 0);
+	if (!np)
+		return;
+	client = of_find_i2c_device_by_node(np);
+	of_node_put(np);
+	if (!client)
+		return;
+	if (!client->dev.driver) {
+		put_device(&client->dev);
+		return;
+	}
+	ret = pm_runtime_resume_and_get(&client->dev);
+	if (ret) {
+		dev_warn(s->dev, "lens %s didn't power up: %d\n",
+			 dev_name(&client->dev), ret);
+		put_device(&client->dev);
+		return;
+	}
+	s->lens = &client->dev;
+}
+
+static void imx386_lens_put(struct imx386 *s)
+{
+	if (!s->lens)
+		return;
+	pm_runtime_put(s->lens);
+	put_device(s->lens);
+	s->lens = NULL;
+}
+
 static int imx386_enable_streams(struct v4l2_subdev *sd,
 				 struct v4l2_subdev_state *state, u32 pad,
 				 u64 streams_mask)
@@ -694,6 +757,7 @@ static int imx386_enable_streams(struct v4l2_subdev *sd,
 	ret = pm_runtime_resume_and_get(s->dev);
 	if (ret)
 		return ret;
+	imx386_lens_get(s);
 
 	ret = imx386_write_table(s, s->init_regs, s->num_init_regs);
 	if (!ret)
@@ -706,6 +770,7 @@ static int imx386_enable_streams(struct v4l2_subdev *sd,
 		ret = cci_write(s->regmap, IMX386_REG_MODE_SELECT,
 				IMX386_MODE_STREAMING, NULL);
 	if (ret) {
+		imx386_lens_put(s);
 		pm_runtime_put(s->dev);
 		return ret;
 	}
@@ -745,6 +810,7 @@ static int imx386_disable_streams(struct v4l2_subdev *sd,
 	cci_read(s->regmap, IMX386_REG_FRAME_COUNT, &fc, NULL);
 	dev_info(s->dev, "stopping: frame_count %llu\n", fc);
 	cci_write(s->regmap, IMX386_REG_MODE_SELECT, IMX386_MODE_STANDBY, NULL);
+	imx386_lens_put(s);
 	pm_runtime_put(s->dev);
 
 	return 0;
@@ -897,10 +963,10 @@ static int imx386_identify(struct imx386 *s)
 	if (ret)
 		return dev_err_probe(s->dev, ret, "chip ID read failed\n");
 
-	if (id != IMX386_CHIP_ID)
+	if (id != s->chip_id)
 		return dev_err_probe(s->dev, -ENODEV,
 				     "chip ID 0x%04llx, expected 0x%04x\n",
-				     id, IMX386_CHIP_ID);
+				     id, s->chip_id);
 
 	dev_info(s->dev, "model 0x%04llx\n", id);
 
@@ -919,7 +985,11 @@ static int imx386_probe(struct i2c_client *client)
 		return -ENOMEM;
 
 	s->dev = dev;
+	s->chip_id = (uintptr_t)device_get_match_data(dev) ?: IMX386_CHIP_ID;
 	v4l2_i2c_subdev_init(&s->sd, client, &imx386_subdev_ops);
+	/* its own name, for libcamera's sensor helper and tuning file */
+	if (s->chip_id == IMX858_CHIP_ID)
+		v4l2_i2c_subdev_set_name(&s->sd, client, "imx858", NULL);
 	s->sd.internal_ops = &imx386_internal_ops;
 
 	s->regmap = devm_cci_regmap_init_i2c(client, 16);
@@ -1042,7 +1112,11 @@ static DEFINE_RUNTIME_DEV_PM_OPS(imx386_pm_ops, imx386_power_off,
 				 imx386_power_on, NULL);
 
 static const struct of_device_id imx386_of_match[] = {
-	{ .compatible = "sony,imx386" },
+	{ .compatible = "sony,imx386", .data = (void *)IMX386_CHIP_ID },
+	/* Pixel 9a ultrawide: same CCS-style register map, own init and modes in its data file */
+	{ .compatible = "sony,imx712", .data = (void *)IMX712_CHIP_ID },
+	/* Pixel 9 Pro XL ultrawide, front and telephoto: three C-PHY trios */
+	{ .compatible = "sony,imx858", .data = (void *)IMX858_CHIP_ID },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, imx386_of_match);
@@ -1058,5 +1132,5 @@ static struct i2c_driver imx386_driver = {
 };
 module_i2c_driver(imx386_driver);
 
-MODULE_DESCRIPTION("Sony IMX386 sensor driver");
+MODULE_DESCRIPTION("Sony IMX386, IMX712 and IMX858 sensor driver");
 MODULE_LICENSE("GPL");
