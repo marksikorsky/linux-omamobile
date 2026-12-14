@@ -121,6 +121,7 @@ static void pcie_clean_dislink(struct modem_ctl *mc)
 
 static void cp2ap_wakeup_work(struct work_struct *work)
 {
+	pr_info("cpbc: w wakeup work\n");
 	struct modem_ctl *mc = container_of(work, struct modem_ctl, wakeup_work);
 	static ktime_t cp2ap_wakeup_time;
 	unsigned long flags;
@@ -1161,9 +1162,9 @@ module_param(allow_poweroff, bool, 0644);
  * second); the 9a's bring-up ran its "held, wakeup answered" mode without a
  * hang or a CP fault (tegu MODEM-PLAN, keep_link_up 2). 0: Google's cycle.
  */
-static int keep_link_up = 1;
+static int keep_link_up;
 module_param(keep_link_up, int, 0644);
-MODULE_PARM_DESC(keep_link_up, "keep the CP link up while ONLINE (1), or power it off on request (0)");
+MODULE_PARM_DESC(keep_link_up, "keep the CP link up while ONLINE (1), or power it off on request (0, default: kept up, the S5400 stops answering SIT requests)");
 MODULE_PARM_DESC(allow_poweroff, "Let cbd power the modem off (default: off, the modem stays on until shutdown)");
 
 static int power_off_cp(struct modem_ctl *mc)
@@ -2166,11 +2167,14 @@ int s5100_poweron_pcie(struct modem_ctl *mc, bool boot_on)
 		goto exit;
 	}
 
+	pr_info("cpbc: a poweron\n");
 	if (!cpif_wake_lock_active(mc->ws))
 		cpif_wake_lock(mc->ws);
 
+	pr_info("cpbc: b gpio\n");
 	if (!boot_on)
 		mif_gpio_set_value(&mc->cp_gpio[CP_GPIO_AP2CP_WAKEUP], 1, 5);
+	pr_info("cpbc: c gpio done\n");
 
 	print_mc_state(mc);
 
@@ -2184,7 +2188,9 @@ int s5100_poweron_pcie(struct modem_ctl *mc, bool boot_on)
 	if (exynos_pcie_rc_get_cpl_timeout_state(mc->pcie_ch_num))
 		exynos_pcie_set_ready_cto_recovery(mc->pcie_ch_num);
 
+	pr_info("cpbc: d msi addr\n");
 	exynos_pcie_set_msi_ctrl_addr(mc->pcie_ch_num, shm_get_msi_base());
+	pr_info("cpbc: e pcie poweron\n");
 	/*
 	 * Google's driver asks for one lane for the ROM on both modems. The
 	 * S5300 trained both lanes on this port from the start (the 9a), so
@@ -2409,7 +2415,9 @@ int s5100_try_gpio_cp_wakeup(struct modem_ctl *mc)
 	if ((mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_AP2CP_WAKEUP], false) == 0) &&
 	    (mif_gpio_get_value(&mc->cp_gpio[CP_GPIO_CP2AP_WAKEUP], false) == 0) &&
 	    (s51xx_check_pcie_link_status(mc->pcie_ch_num) == 0)) {
+		pr_info("cpbc: t try-wakeup gpio\n");
 		mif_gpio_set_value(&mc->cp_gpio[CP_GPIO_AP2CP_WAKEUP], 1, 0);
+		pr_info("cpbc: u try-wakeup done\n");
 		print_mc_state(mc);
 		return 0;
 	}
