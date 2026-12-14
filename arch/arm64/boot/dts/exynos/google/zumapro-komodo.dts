@@ -154,19 +154,63 @@
 	};
 
 	/*
-	 * Only the two levels PR #914 ran Panthor at on komodo; higher ones
-	 * need the stock DVFS table and thermal limits first.
+	 * The Pixel 9a's (same zumapro SoC) GPU levels up to 890 MHz, through
+	 * the ACPM "gpu" clock; gpu-thermal (zumapro.dtsi) throttles them from
+	 * 85 C through panthor's devfreq cooling.
 	 */
 	komodo_gpu_opp: opp-table-gpu {
 		compatible = "operating-points-v2";
 
 		opp-150000000 {
 			opp-hz = /bits/ 64 <150000000>;
-			opp-suspend;
 		};
 
 		opp-302000000 {
 			opp-hz = /bits/ 64 <302000000>;
+		};
+
+		opp-337000000 {
+			opp-hz = /bits/ 64 <337000000>;
+		};
+
+		opp-376000000 {
+			opp-hz = /bits/ 64 <376000000>;
+		};
+
+		opp-419000000 {
+			opp-hz = /bits/ 64 <419000000>;
+		};
+
+		opp-467000000 {
+			opp-hz = /bits/ 64 <467000000>;
+		};
+
+		opp-521000000 {
+			opp-hz = /bits/ 64 <521000000>;
+		};
+
+		opp-580000000 {
+			opp-hz = /bits/ 64 <580000000>;
+		};
+
+		opp-649000000 {
+			opp-hz = /bits/ 64 <649000000>;
+		};
+
+		opp-723000000 {
+			opp-hz = /bits/ 64 <723000000>;
+		};
+
+		opp-807000000 {
+			opp-hz = /bits/ 64 <807000000>;
+		};
+
+		opp-850000000 {
+			opp-hz = /bits/ 64 <850000000>;
+		};
+
+		opp-890000000 {
+			opp-hz = /bits/ 64 <890000000>;
 		};
 	};
 };
