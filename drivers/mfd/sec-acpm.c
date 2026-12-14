@@ -599,10 +599,8 @@ static const struct regmap_config s2mpg14_regmap_config_common = {
 static const struct regmap_range s2mpg14_pmic_rd_registers[] = {
 	regmap_reg_range(S2MPG14_PMIC_INT1, S2MPG14_PMIC_INT5M), /* interrupts and their masks */
 	regmap_reg_range(S2MPG14_PMIC_STATUS2, S2MPG14_PMIC_STATUS2), /* RTC alarm flag */
-	regmap_reg_range(S2MPG14_PMIC_L4M_CTRL, S2MPG14_PMIC_L4M_CTRL),
-	regmap_reg_range(S2MPG14_PMIC_L8M_CTRL, S2MPG14_PMIC_L9M_CTRL),
-	regmap_reg_range(S2MPG14_PMIC_L19M_CTRL, S2MPG14_PMIC_L19M_CTRL),
-	regmap_reg_range(S2MPG14_PMIC_L25M_CTRL, S2MPG14_PMIC_LDO_CTRL1),
+	/* every LDO control register, readable for diagnosis (no writes) */
+	regmap_reg_range(S2MPG14_PMIC_L4M_CTRL - 3, S2MPG14_PMIC_LDO_CTRL1),
 };
 
 static const struct regmap_range s2mpg14_pmic_wr_registers[] = {
