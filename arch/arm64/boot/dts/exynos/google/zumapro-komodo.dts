@@ -447,6 +447,39 @@
 	status = "okay";
 };
 
+/*
+ * The Samsung S5400 modem on pcie_0, disabled. Lines from stock's cpif node
+ * for this board (dtbo entry 0, board 0x40701, MP1.0; factory build
+ * CP4A.261105.040.A1): unlike the 9a and the 10a, Komodo routes them to
+ * gph0/gph1 (HSI1), gpa0, gpa6 and gpa7, and has no partial-reset line.
+ * The memory window is the 10a's (stock's pcie_0 fragment: PCI 0x40000000
+ * = CPU 0x40000000, the doorbell at BAR0) and the shared memory the 9a's.
+ * Raw levels, as Google's CPIF drives them. An overlay enables the
+ * controller and PHY (and the modem node only for the link driver's
+ * manual steps); CPIF takes the lines from the node while it's disabled.
+ */
+&pcie_0 {
+	memory-region = <&cp_msi_rmem>;
+	ranges = <0x82000000 0x0 0x40000000 0x0 0x40000000 0x0 0xff0000>;
+
+	modem {
+		compatible = "samsung,s5400-modem";
+		memory-region = <&cp_rmem>, <&cp_msi_rmem>, <&cp_rmem_1>;
+		ap2cp-pda-active-gpios = <&gph1 0 GPIO_ACTIVE_HIGH>;
+		ap2cp-cp-pwr-on-gpios = <&gph1 2 GPIO_ACTIVE_HIGH>;
+		ap2cp-nreset-gpios = <&gph1 7 GPIO_ACTIVE_HIGH>;
+		ap2cp-cp-wrst-gpios = <&gph1 1 GPIO_ACTIVE_HIGH>;
+		ap2cp-pm-wrst-gpios = <&gpa0 2 GPIO_ACTIVE_HIGH>;
+		ap2cp-wakeup-gpios = <&gph0 2 GPIO_ACTIVE_HIGH>;
+		ap2cp-dump-noti-gpios = <&gph0 3 GPIO_ACTIVE_HIGH>;
+		cp2ap-cp-wrst-gpios = <&gpa0 1 GPIO_ACTIVE_HIGH>;
+		cp2ap-ps-hold-gpios = <&gpa6 4 GPIO_ACTIVE_HIGH>;
+		cp2ap-wakeup-gpios = <&gpa6 5 GPIO_ACTIVE_HIGH>;
+		cp2ap-phone-active-gpios = <&gpa7 0 GPIO_ACTIVE_HIGH>;
+		status = "disabled";
+	};
+};
+
 &pinctrl_alive {
 	status = "okay";
 
