@@ -188,6 +188,10 @@ MODULE_PARM_DESC(cmu_acg_off,
  *	set before the PHY configuration, and not again after it. zuma's
  *	CAL does them in the middle of its PHY configuration; gs201's
  *	establish_link() does them after.
+ * @ctrl_reset_after_phy_on: with @ctrl_reset_before_phy, do those steps
+ *	once phy_power_on() has returned instead, as pcie-gs201-cp.c does on
+ *	zumapro's modem link: before it, repeated modem link bring-ups on
+ *	Komodo hung the SoC in this reset about once per 1,000.
  * @phy_supplies: acquire the controller's two analog supplies before clocks
  * @skip_cmu: the CMU diagnostic window has inaccessible holes
  * @noncoherent_only: coherent DMA is not qualified for this controller
@@ -200,6 +204,7 @@ MODULE_PARM_DESC(cmu_acg_off,
  */
 struct gs201_pcie_soc_data {
 	bool ctrl_reset_before_phy;
+	bool ctrl_reset_after_phy_on;
 	bool pwr_reset_before_phy_off;
 	bool phy_supplies;
 	bool skip_cmu;
@@ -703,7 +708,7 @@ static int gs201_pcie_stage_phy(struct gs201_pcie *gp)
 {
 	int ret;
 
-	if (gp->data->ctrl_reset_before_phy)
+	if (gp->data->ctrl_reset_before_phy && !gp->data->ctrl_reset_after_phy_on)
 		gs201_pcie_ctrl_reset_early(gp);
 
 	gs201_trace(gp, "phy_power_on: power-down clear, CAL table, lock checks");
@@ -712,6 +717,8 @@ static int gs201_pcie_stage_phy(struct gs201_pcie *gp)
 		return ret;
 
 	gp->phy_on = true;
+	if (gp->data->ctrl_reset_after_phy_on)
+		gs201_pcie_ctrl_reset_early(gp);
 	gs201_pcie_ia_program(gp);
 
 	return 0;
@@ -1402,6 +1409,7 @@ static const struct gs201_pcie_soc_data zuma_pcie_data = {
 
 static const struct gs201_pcie_soc_data zumapro_pcie_data = {
 	.ctrl_reset_before_phy = true,
+	.ctrl_reset_after_phy_on = true,
 	.pwr_reset_before_phy_off = true,
 };
 
