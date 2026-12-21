@@ -10,6 +10,11 @@
  * mode is written; the interrupt registers (clear on read) are never read,
  * and the state is polled.
  *
+ * force-discharge turns the input off (mode 0) with CP_EN set, as Google's
+ * driver does for direct charging: the battery carries the system while an
+ * external charge pump (the LN8411 on the Pixel 9 Pro) owns VBUS. Only the
+ * charge pump's driver is meant to ask for it.
+ *
  * Register fields from Google's driver (google-modules/bms at 183509aff980:
  * max77779_charger.c, GPL, and max77779_v20240115_regs.h).
  */
@@ -38,6 +43,7 @@
 #define  MAX77779_MODE_OFF		0x0
 #define  MAX77779_MODE_BUCK		0x4
 #define  MAX77779_MODE_CHG_BUCK		0x5
+#define  MAX77779_CP_EN			BIT(5)
 #define MAX77779_CHG_CNFG_02		0xbe
 #define  MAX77779_CHGCC			GENMASK(5, 0)
 #define MAX77779_CHG_CNFG_09		0xc5
@@ -70,6 +76,8 @@ struct max77779_charger {
 	unsigned int last;
 	int behaviour;
 	bool held;
+	/* input handed to an external charge pump: force-discharge */
+	bool pump;
 	/* the OTG boost that sources VBUS: optional, external */
 	struct regulator *boost;
 	bool otg;
@@ -97,12 +105,23 @@ static const struct regmap_config max77779_charger_regmap = {
 	.cache_type = REGCACHE_NONE,
 };
 
-/* CHG_CNFG_00 is not behind CHGPROT (unlike CNFG_01, 03, 07-08 and 13 on). */
+/*
+ * CHG_CNFG_00 is not behind CHGPROT (unlike CNFG_01, 03, 07-08 and 13 on).
+ * CP_EN is written with the mode: only the charge pump mode sets it.
+ */
 static int max77779_charger_set_mode(struct max77779_charger *chg,
 				     unsigned int mode)
 {
 	return regmap_update_bits(chg->map, MAX77779_CHG_CNFG_00,
-				  MAX77779_MODE, mode);
+				  MAX77779_MODE | MAX77779_CP_EN, mode);
+}
+
+/* The mode for an input, as the charge behaviour asks. */
+static unsigned int max77779_charger_input_mode(struct max77779_charger *chg)
+{
+	if (chg->pump)
+		return MAX77779_MODE_OFF | MAX77779_CP_EN;
+	return chg->held ? MAX77779_MODE_BUCK : MAX77779_MODE_CHG_BUCK;
 }
 
 static int max77779_charger_status(struct max77779_charger *chg, int *status)
@@ -119,7 +138,7 @@ static int max77779_charger_status(struct max77779_charger *chg, int *status)
 
 	if (!(ok & MAX77779_INPUT_OK))
 		*status = POWER_SUPPLY_STATUS_DISCHARGING;
-	else if (chg->held)
+	else if (chg->held || chg->pump)
 		*status = POWER_SUPPLY_STATUS_NOT_CHARGING;
 	else
 		switch (FIELD_GET(MAX77779_CHG_DTLS, dtls)) {
@@ -151,7 +170,7 @@ static int max77779_charger_charge_type(struct max77779_charger *chg, int *type)
 	if (ret)
 		return ret;
 
-	if (!(ok & MAX77779_INPUT_OK) || chg->held) {
+	if (!(ok & MAX77779_INPUT_OK) || chg->held || chg->pump) {
 		*type = POWER_SUPPLY_CHARGE_TYPE_NONE;
 		return 0;
 	}
@@ -238,27 +257,34 @@ static int max77779_charger_set_property(struct power_supply *psy,
 					 const union power_supply_propval *val)
 {
 	struct max77779_charger *chg = power_supply_get_drvdata(psy);
-	bool hold;
+	bool hold, pump, was_hold, was_pump;
 	int ret;
 
 	if (psp != POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR)
 		return -EINVAL;
 	if (val->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO &&
-	    val->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE)
+	    val->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE &&
+	    val->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_FORCE_DISCHARGE)
 		return -EINVAL;
 
 	hold = val->intval == POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE;
+	pump = val->intval == POWER_SUPPLY_CHARGE_BEHAVIOUR_FORCE_DISCHARGE;
 
 	scoped_guard(mutex, &chg->lock) {
 		if (chg->otg)
 			return -EBUSY;
-		if (hold != chg->held) {
-			ret = max77779_charger_set_mode(chg, hold ?
-							MAX77779_MODE_BUCK :
-							MAX77779_MODE_CHG_BUCK);
-			if (ret)
-				return ret;
+		if (hold != chg->held || pump != chg->pump) {
+			was_hold = chg->held;
+			was_pump = chg->pump;
 			chg->held = hold;
+			chg->pump = pump;
+			ret = max77779_charger_set_mode(chg,
+					max77779_charger_input_mode(chg));
+			if (ret) {
+				chg->held = was_hold;
+				chg->pump = was_pump;
+				return ret;
+			}
 			chg->otg_left = false;
 		}
 		chg->behaviour = val->intval;
@@ -292,7 +318,8 @@ static const struct power_supply_desc max77779_charger_desc = {
 	.set_property = max77779_charger_set_property,
 	.property_is_writeable = max77779_charger_property_is_writeable,
 	.charge_behaviours = BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO) |
-			     BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE),
+			     BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE) |
+			     BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_FORCE_DISCHARGE),
 };
 
 /*
@@ -314,6 +341,9 @@ static int max77779_charger_otg_enable(struct regulator_dev *rdev)
 		return -EOPNOTSUPP;
 
 	guard(mutex)(&chg->lock);
+	/* The charge pump owns VBUS. */
+	if (chg->pump)
+		return -EBUSY;
 	/* An input on CHGIN or on the wireless WCIN: don't boost into it. */
 	ret = regmap_read(chg->map, MAX77779_CHG_INT_OK, &v);
 	if (ret)
@@ -327,8 +357,8 @@ static int max77779_charger_otg_enable(struct regulator_dev *rdev)
 
 	ret = regulator_enable(chg->boost);
 	if (ret) {
-		max77779_charger_set_mode(chg, chg->held ? MAX77779_MODE_BUCK :
-					  MAX77779_MODE_CHG_BUCK);
+		max77779_charger_set_mode(chg,
+					  max77779_charger_input_mode(chg));
 		return ret;
 	}
 	WRITE_ONCE(chg->otg, true);
@@ -349,8 +379,7 @@ static int max77779_charger_otg_disable(struct regulator_dev *rdev)
 	ret = regulator_disable(chg->boost);
 	if (ret)
 		return ret;
-	ret = max77779_charger_set_mode(chg, chg->held ? MAX77779_MODE_BUCK :
-					MAX77779_MODE_CHG_BUCK);
+	ret = max77779_charger_set_mode(chg, max77779_charger_input_mode(chg));
 	if (ret)
 		return ret;
 	WRITE_ONCE(chg->otg, false);
@@ -401,8 +430,7 @@ static void max77779_charger_end_left_otg(struct max77779_charger *chg,
 	if (input && time_before(jiffies, chg->otg_left_until))
 		return;
 	/* A failed write is tried again at the next poll. */
-	if (max77779_charger_set_mode(chg, chg->held ? MAX77779_MODE_BUCK :
-				      MAX77779_MODE_CHG_BUCK))
+	if (max77779_charger_set_mode(chg, max77779_charger_input_mode(chg)))
 		return;
 	chg->otg_left = false;
 	dev_info(chg->dev,
@@ -443,7 +471,7 @@ static void max77779_charger_restore(void *data)
 
 	if (chg->otg)
 		regulator_disable(chg->boost);
-	if (chg->held || chg->otg || chg->otg_left)
+	if (chg->held || chg->pump || chg->otg || chg->otg_left)
 		max77779_charger_set_mode(chg, MAX77779_MODE_CHG_BUCK);
 }
 
@@ -502,7 +530,9 @@ static int max77779_charger_probe(struct i2c_client *client)
 		 * nothing else would write the mode again: no charging from
 		 * anything plugged in later, until a cold power-off. So it is
 		 * taken for an OTG session cut short, and the poll ends it
-		 * (max77779_charger_end_left_otg()).
+		 * (max77779_charger_end_left_otg()). A charge pump session
+		 * cut short (mode 0 with CP_EN) ends the same way, and the
+		 * mode written then clears CP_EN.
 		 */
 		chg->otg_left = true;
 		chg->otg_left_until = jiffies +
