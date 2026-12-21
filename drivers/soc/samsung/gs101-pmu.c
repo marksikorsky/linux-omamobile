@@ -358,6 +358,8 @@ static const struct regmap_range zuma_pmu_registers[] = {
 	regmap_reg_range(GS101_RST_STAT, GS101_RST_STAT),
 	/* HSI0's power status, read by Tensor G4's HSI0 clock driver */
 	regmap_reg_range(ZUMA_HSI0_STATUS, ZUMA_HSI0_STATUS),
+	/* which wake-up EINTs may end system sleep (pinctrl-exynos) */
+	regmap_reg_range(GS101_EINT_WAKEUP_MASK, GS101_EINT_WAKEUP_MASK3),
 	/* PHY isolation */
 	regmap_reg_range(GS101_PHY_CTRL_USB20, GS101_PHY_CTRL_USB20),
 	regmap_reg_range(ZUMA_PHY_CTRL_UFS, ZUMA_PHY_CTRL_UFS),
