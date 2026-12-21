@@ -486,6 +486,20 @@ config CHARGER_MAX77779
 
 	  The module is named max77779_charger.
 
+config CHARGER_LN8411
+	tristate "Cirrus Logic LN8411 direct charger"
+	depends on I2C
+	depends on OF
+	select REGMAP_I2C
+	help
+	  Say Y or M here for the LN8411 switched capacitor direct charger,
+	  as the Google Pixel 9 Pro uses it beside a MAX77779: it charges
+	  the battery straight from a USB PD PPS adapter, which it drives
+	  through the USB Type-C port controller's power supply. It only
+	  runs once its charge_behaviour is set to auto.
+
+	  The module is named ln8411_charger.
+
 config BATTERY_MAX1720X
 	tristate "Maxim MAX17201/MAX17205 Fuel Gauge"
 	depends on I2C
