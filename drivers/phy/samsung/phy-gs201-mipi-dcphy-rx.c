@@ -889,6 +889,9 @@ static int gs201_dcphy_probe(struct platform_device *pdev)
 				link->offset = bringup_phy_offset;
 			if (bringup_phy_reset)
 				link->reset_bits = bringup_phy_reset;
+			/* an undescribed link: four lanes, clock first */
+			if (!link->max_lanes && bringup_phy_offset && bringup_phy_reset)
+				link->max_lanes = 4;
 			dev_warn(dev, "bring-up: link %u at 0x%x, reset bits 0x%x\n",
 				 i, link->offset, link->reset_bits);
 		}
