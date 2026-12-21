@@ -172,6 +172,12 @@ enum ln8411_adc {
 #define LN8411_CC_CHECK_T		5000
 #define LN8411_CV_CHECK_T		5000
 #define LN8411_RETRY_T			60000
+/*
+ * A PPS source drops the contract with a hard reset when no request comes
+ * for tPPSTimeout (15 s; a Samsung adapter did it after 12.9 s) and mainline
+ * TCPM sends none on its own: no step may leave more than this between two.
+ */
+#define LN8411_PPS_KEEPALIVE_T		7000
 #define LN8411_MAX_FAILS		3
 #define LN8411_MAX_UCP_RETRIES		10
 
@@ -297,6 +303,7 @@ struct ln8411 {
 	int ta_max_cur;
 	int prev_iin;
 	enum ln8411_inc prev_inc;
+	unsigned long pd_sent;	/* jiffies of the last PPS request */
 	bool pump_on;
 	bool main_off;
 	bool pps_on;
@@ -597,8 +604,26 @@ static int ln8411_pd_set(struct ln8411 *ln, enum power_supply_property psp,
 			 int val)
 {
 	union power_supply_propval pv = { .intval = val };
+	int ret;
 
-	return power_supply_set_property(ln->pd, psp, &pv);
+	ret = power_supply_set_property(ln->pd, psp, &pv);
+	if (!ret)
+		ln->pd_sent = jiffies;
+	return ret;
+}
+
+/*
+ * The PPS keepalive: the same request again when the next step would come
+ * later than LN8411_PPS_KEEPALIVE_T after the last one.
+ */
+static int ln8411_pd_keepalive(struct ln8411 *ln, int next)
+{
+	unsigned long due = ln->pd_sent +
+		msecs_to_jiffies(max(LN8411_PPS_KEEPALIVE_T - next, 0));
+
+	if (time_before(jiffies, due))
+		return 0;
+	return ln8411_pd_set(ln, POWER_SUPPLY_PROP_VOLTAGE_NOW, ln->ta_vol);
 }
 
 /* 1 fixed, 2 PPS (TCPM_PSY_FIXED_ONLINE, TCPM_PSY_PPS_ONLINE) */
@@ -1260,8 +1285,14 @@ static int ln8411_step(struct ln8411 *ln, const char **why)
 	/* a state change wants a look at once */
 	if (next < 0)
 		return 1;
-	if (next)
+	if (next) {
+		ret = ln8411_pd_keepalive(ln, next);
+		if (ret) {
+			*why = "the PPS keepalive failed";
+			return ret;
+		}
 		return next;
+	}
 
 	ret = ln8411_pd_request(ln);
 	if (ret) {
