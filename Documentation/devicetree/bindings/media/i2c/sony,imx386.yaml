@@ -14,7 +14,9 @@ description:
   controlled over I2C, and the IMX712 (the Pixel 9a's ultrawide and front
   cameras), which has the same register map. The IMX858 uses C-PHY.
   The Pixel 9 Pro XL front assembly requires two switched supplies and
-  releases reset before starting the master clock. Their initialisation and
+  releases reset before starting the master clock. Its telephoto assembly
+  releases the actuator before starting the master clock and releases the
+  sensor after the clock starts. The initialisation and
   readout modes are loaded from a data file named by firmware-name.
 
 allOf:
@@ -22,14 +24,12 @@ allOf:
   - if:
       properties:
         compatible:
-          const: google,komodo-imx858-front
+          enum:
+            - google,komodo-imx858-front
+            - google,komodo-imx858-tele
     then:
       properties:
-        vdig-supply: false
-        vana-supply: false
         sony,power-delays-us: false
-        orientation:
-          const: 0
         port:
           properties:
             endpoint:
@@ -48,9 +48,21 @@ allOf:
       required:
         - vbb-supply
         - vbuck-supply
+        - orientation
+
+  - if:
+      properties:
+        compatible:
+          const: google,komodo-imx858-front
+    then:
+      properties:
+        vdig-supply: false
+        vana-supply: false
+        orientation:
+          const: 0
+      required:
         - sw1-supply
         - sw2-supply
-        - orientation
     else:
       properties:
         sw1-supply: false
@@ -59,10 +71,38 @@ allOf:
         - vdig-supply
         - vana-supply
 
+  - if:
+      properties:
+        compatible:
+          const: google,komodo-imx858-tele
+    then:
+      properties:
+        reg:
+          const: 0x33
+        orientation:
+          const: 1
+        pinctrl-names:
+          items:
+            - const: default
+            - const: stream
+      required:
+        - vaux-supply
+        - sw3-supply
+        - afois-reset-gpios
+        - pinctrl-names
+        - pinctrl-0
+        - pinctrl-1
+    else:
+      properties:
+        vaux-supply: false
+        sw3-supply: false
+        afois-reset-gpios: false
+
 properties:
   compatible:
     enum:
       - google,komodo-imx858-front
+      - google,komodo-imx858-tele
       - sony,imx386
       - sony,imx712
       - sony,imx858
@@ -91,6 +131,16 @@ properties:
 
   sw2-supply:
     description: Module load switch enabled after the interface supply.
+
+  sw3-supply:
+    description: Telephoto load switch enabled after the auxiliary supply.
+
+  vaux-supply:
+    description: Auxiliary supply shared with the main camera.
+
+  afois-reset-gpios:
+    maxItems: 1
+    description: Active-low reset of the focus and stabilization controller.
 
   vbb-supply:
     description:

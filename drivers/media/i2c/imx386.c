@@ -23,6 +23,7 @@
 #include <linux/math64.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/pinctrl/consumer.h>
 #include <linux/pm_runtime.h>
 #include <linux/property.h>
 #include <linux/regulator/consumer.h>
@@ -143,6 +144,52 @@ static const char * const imx386_supply_names[] = {
 
 #define IMX386_NUM_SUPPLIES	ARRAY_SIZE(imx386_supply_names)
 
+/* Per-rail delays follow the transition, including during a partial unwind. */
+struct imx858_supply {
+	const char *name;
+	unsigned int on_us;
+	unsigned int off_us;
+};
+
+static const struct imx858_supply imx858_front_supplies[] = {
+	{ "vbb",       0, 2000 },
+	{ "vbuck",     0, 7000 },
+	{ "sw1",       0,    0 },
+	{ "vif",    1000,    0 },
+	{ "sw2",    3000,    0 },
+};
+
+static const struct imx858_supply imx858_tele_supplies[] = {
+	{ "vbb",       0, 2000 },
+	{ "vbuck",     0, 7000 },
+	{ "vdig",      0,    0 },
+	{ "vana",      0,    0 },
+	{ "vif",    1000,    0 },
+	{ "vaux",   1000, 1000 },
+	{ "sw3",    1000, 1000 },
+};
+
+struct imx858_module {
+	const struct imx858_supply *rails;
+	unsigned int count;
+	bool tele;
+};
+
+static const struct imx858_module imx858_front = {
+	.rails = imx858_front_supplies,
+	.count = ARRAY_SIZE(imx858_front_supplies),
+};
+
+static const struct imx858_module imx858_tele = {
+	.rails = imx858_tele_supplies,
+	.count = ARRAY_SIZE(imx858_tele_supplies),
+	.tele = true,
+};
+
+#define IMX858_MAX_SUPPLIES	ARRAY_SIZE(imx858_tele_supplies)
+static_assert(ARRAY_SIZE(imx858_front_supplies) <= IMX858_MAX_SUPPLIES);
+static_assert(IMX386_NUM_SUPPLIES <= IMX858_MAX_SUPPLIES);
+
 static const u32 imx386_mbus_codes[] = {
 	MEDIA_BUS_FMT_SRGGB10_1X10, MEDIA_BUS_FMT_SGRBG10_1X10,
 	MEDIA_BUS_FMT_SGBRG10_1X10, MEDIA_BUS_FMT_SBGGR10_1X10,
@@ -163,8 +210,13 @@ struct imx386 {
 	struct clk *mclk;
 	struct gpio_desc *reset;
 	u16 chip_id;
-	bool komodo_front;
-	struct regulator *supplies[IMX386_NUM_SUPPLIES];
+	const struct imx858_module *module;
+	struct gpio_desc *afois;
+	struct pinctrl *pins;
+	struct pinctrl_state *idle;
+	struct pinctrl_state *running;
+	bool power_fault;
+	struct regulator *supplies[IMX858_MAX_SUPPLIES];
 	u32 delays_us[3];	/* after the last supply, after MCLK, after reset */
 	u32 max_line_mbps;	/* receiver's line throughput, MB/s; 0: none */
 
@@ -395,10 +447,10 @@ static int imx386_check_link_freqs(struct imx386 *s)
 		v4l2_fwnode_endpoint_free(&bus);
 		return dev_err_probe(s->dev, -EINVAL, "not a CSI-2 endpoint\n");
 	}
-	if (s->komodo_front && (bus.bus_type != V4L2_MBUS_CSI2_CPHY ||
-				bus.bus.mipi_csi2.num_data_lanes != 3)) {
+	if (s->module && (bus.bus_type != V4L2_MBUS_CSI2_CPHY ||
+			  bus.bus.mipi_csi2.num_data_lanes != 3)) {
 		v4l2_fwnode_endpoint_free(&bus);
-		return dev_err_probe(s->dev, -EINVAL, "front module needs three C-PHY trios\n");
+		return dev_err_probe(s->dev, -EINVAL, "module needs three C-PHY trios\n");
 	}
 
 	/* Only modes whose link frequency the board allows are offered. */
@@ -467,77 +519,114 @@ static unsigned int imx386_link_freq_index(struct imx386 *s, s64 freq)
  */
 
 /*
- * Komodo's front module uses two SLG51002 load switches. Unlike the
- * ultrawide IMX858, it needs XCLR released before MCLK starts. Delays
- * follow each transition in module_power_seq@0 of the board description.
+ * Stock sequence 0 releases the front sensor before MCLK. Sequence 3
+ * releases the telephoto actuator first, then starts MCLK, then resumes
+ * the sensor. Both hold XCLR during the supply ramp.
  */
-static const struct {
-	const char *name;
-	unsigned int on_us;
-	unsigned int off_us;
-} imx858_front_supplies[] = {
-	{ "vbb",       0, 2000 },
-	{ "vbuck",     0, 7000 },
-	{ "sw1",       0,    0 },
-	{ "vif",    1000,    0 },
-	{ "sw2",    3000,    0 },
-};
-
-static_assert(ARRAY_SIZE(imx858_front_supplies) == IMX386_NUM_SUPPLIES);
-
-static int imx858_front_disable(struct imx386 *s, unsigned int count)
+static int imx858_disable(struct imx386 *s, unsigned int count, bool clocked)
 {
+	const struct imx858_module *mod = s->module;
 	int err = 0;
 	int ret;
 
-	if (count == IMX386_NUM_SUPPLIES) {
-		err = gpiod_set_value_cansleep(s->reset, 1);
+	if (s->power_fault)
+		return -EIO;
+
+	if (clocked) {
+		if (mod->tele) {
+			err = gpiod_set_value_cansleep(s->reset, 1);
+			fsleep(1000);
+			ret = pinctrl_select_state(s->pins, s->idle);
+			if (ret && !err)
+				err = ret;
+		}
+		clk_disable_unprepare(s->mclk);
+	}
+
+	/* The first release may have reached the pad even on error. */
+	if (count == mod->count) {
+		ret = gpiod_set_value_cansleep(mod->tele ? s->afois : s->reset, 1);
+		if (ret && !err)
+			err = ret;
 		fsleep(1000);
 	}
+
 	while (count) {
 		count--;
 		ret = regulator_disable(s->supplies[count]);
 		if (ret && !err)
 			err = ret;
-		if (imx858_front_supplies[count].off_us)
-			fsleep(imx858_front_supplies[count].off_us);
+		if (mod->rails[count].off_us)
+			fsleep(mod->rails[count].off_us);
 	}
 
-	return err;
+	/*
+	 * An error can occur after the regulator core drops our vote.
+	 * Never replay a partial shutdown or report a transient suspend
+	 * failure with the device already reset and its clock stopped.
+	 */
+	if (err) {
+		s->power_fault = true;
+		dev_err(s->dev, "camera shutdown failed: %d\n", err);
+		return -EIO;
+	}
+
+	return 0;
 }
 
-static int imx858_front_power_on(struct imx386 *s)
+static int imx858_power_on(struct imx386 *s)
 {
+	const struct imx858_module *mod = s->module;
+	bool clocked = false;
 	unsigned int i;
 	int ret;
+
+	if (s->power_fault)
+		return -EIO;
 
 	ret = gpiod_set_value_cansleep(s->reset, 1);
 	if (ret)
 		return ret;
 
-	for (i = 0; i < IMX386_NUM_SUPPLIES; i++) {
+	if (mod->tele) {
+		ret = gpiod_set_value_cansleep(s->afois, 1);
+		if (ret)
+			return ret;
+	}
+
+	for (i = 0; i < mod->count; i++) {
 		ret = regulator_enable(s->supplies[i]);
 		if (ret)
 			goto unwind;
-		if (imx858_front_supplies[i].on_us)
-			fsleep(imx858_front_supplies[i].on_us);
+		if (mod->rails[i].on_us)
+			fsleep(mod->rails[i].on_us);
 	}
 
-	ret = gpiod_set_value_cansleep(s->reset, 0);
+	ret = gpiod_set_value_cansleep(mod->tele ? s->afois : s->reset, 0);
 	if (ret)
 		goto unwind;
+	if (mod->tele)
+		fsleep(1000);
 
 	ret = clk_prepare_enable(s->mclk);
 	if (ret)
 		goto unwind;
+	clocked = true;
+
+	if (mod->tele) {
+		ret = pinctrl_select_state(s->pins, s->running);
+		if (ret)
+			goto unwind;
+		ret = gpiod_set_value_cansleep(s->reset, 0);
+		if (ret)
+			goto unwind;
+	}
 	fsleep(6000);
 
 	return 0;
 
 unwind:
-	if (imx858_front_disable(s, i))
-		dev_err(s->dev, "front camera power rollback failed\n");
-
+	imx858_disable(s, i, clocked);
 	return ret;
 }
 
@@ -547,8 +636,8 @@ static int imx386_power_on(struct device *dev)
 	struct imx386 *s = to_imx386(sd);
 	int i, ret;
 
-	if (s->komodo_front)
-		return imx858_front_power_on(s);
+	if (s->module)
+		return imx858_power_on(s);
 
 	gpiod_set_value_cansleep(s->reset, 1);
 
@@ -584,10 +673,8 @@ static int imx386_power_off(struct device *dev)
 	struct imx386 *s = to_imx386(sd);
 	int i;
 
-	if (s->komodo_front) {
-		clk_disable_unprepare(s->mclk);
-		return imx858_front_disable(s, IMX386_NUM_SUPPLIES);
-	}
+	if (s->module)
+		return imx858_disable(s, s->module->count, true);
 
 	gpiod_set_value_cansleep(s->reset, 1);
 	fsleep(1000);
@@ -1062,11 +1149,64 @@ static int imx386_identify(struct imx386 *s)
 	return 0;
 }
 
+static int imx386_get_supplies(struct imx386 *s)
+{
+	struct device *dev = s->dev;
+	const struct imx858_module *mod = s->module;
+	unsigned int count = mod ? mod->count : IMX386_NUM_SUPPLIES;
+	unsigned int i;
+
+	for (i = 0; i < count; i++) {
+		const char *name = mod ? mod->rails[i].name : imx386_supply_names[i];
+		int ret;
+
+		/* get_optional avoids dummy regulators for the ordered rails. */
+		if (mod || i < 2)
+			s->supplies[i] = devm_regulator_get_optional(dev, name);
+		else
+			s->supplies[i] = devm_regulator_get(dev, name);
+		if (!IS_ERR(s->supplies[i]))
+			continue;
+
+		ret = PTR_ERR(s->supplies[i]);
+		if (!mod && i < 2 && ret == -ENODEV) {
+			s->supplies[i] = NULL;
+			continue;
+		}
+		return dev_err_probe(dev, ret, "%s supply\n", name);
+	}
+
+	return 0;
+}
+
+static int imx858_tele_get_pins(struct imx386 *s)
+{
+	struct device *dev = s->dev;
+
+	s->afois = devm_gpiod_get(dev, "afois-reset", GPIOD_OUT_HIGH);
+	if (IS_ERR(s->afois))
+		return dev_err_probe(dev, PTR_ERR(s->afois), "AFOIS reset\n");
+
+	s->pins = devm_pinctrl_get(dev);
+	if (IS_ERR_OR_NULL(s->pins))
+		return dev_err_probe(dev, s->pins ? PTR_ERR(s->pins) : -ENODEV,
+				     "telephoto pin controller\n");
+
+	s->idle = pinctrl_lookup_state(s->pins, PINCTRL_STATE_DEFAULT);
+	if (IS_ERR(s->idle))
+		return dev_err_probe(dev, PTR_ERR(s->idle), "idle pins\n");
+
+	s->running = pinctrl_lookup_state(s->pins, "stream");
+	if (IS_ERR(s->running))
+		return dev_err_probe(dev, PTR_ERR(s->running), "stream pins\n");
+
+	return pinctrl_select_state(s->pins, s->idle);
+}
+
 static int imx386_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
 	struct imx386 *s;
-	unsigned int i;
 	int ret;
 
 	s = devm_kzalloc(dev, sizeof(*s), GFP_KERNEL);
@@ -1075,7 +1215,11 @@ static int imx386_probe(struct i2c_client *client)
 
 	s->dev = dev;
 	s->chip_id = (uintptr_t)device_get_match_data(dev) ?: IMX386_CHIP_ID;
-	s->komodo_front = of_device_is_compatible(dev->of_node, "google,komodo-imx858-front");
+	if (of_device_is_compatible(dev->of_node, "google,komodo-imx858-front"))
+		s->module = &imx858_front;
+	else if (of_device_is_compatible(dev->of_node, "google,komodo-imx858-tele"))
+		s->module = &imx858_tele;
+
 	v4l2_i2c_subdev_init(&s->sd, client, &imx386_subdev_ops);
 	/* its own name, for libcamera's sensor helper and tuning file */
 	if (s->chip_id == IMX858_CHIP_ID)
@@ -1086,25 +1230,9 @@ static int imx386_probe(struct i2c_client *client)
 	if (IS_ERR(s->regmap))
 		return PTR_ERR(s->regmap);
 
-	for (i = 0; i < IMX386_NUM_SUPPLIES; i++) {
-		const char *name = s->komodo_front ? imx858_front_supplies[i].name :
-						     imx386_supply_names[i];
-
-		/* Reject dummy supplies on the front module. */
-		if (s->komodo_front || i < 2)
-			s->supplies[i] = devm_regulator_get_optional(dev, name);
-		else
-			s->supplies[i] = devm_regulator_get(dev, name);
-		if (IS_ERR(s->supplies[i])) {
-			ret = PTR_ERR(s->supplies[i]);
-			if (!s->komodo_front && i < 2 && ret == -ENODEV) {
-				s->supplies[i] = NULL;
-				continue;
-			}
-			return dev_err_probe(dev, ret, "%s supply\n",
-					     imx386_supply_names[i]);
-		}
-	}
+	ret = imx386_get_supplies(s);
+	if (ret)
+		return ret;
 
 	/* Stock: 1 ms after the analog supply, 1 ms after MCLK, 10 ms after reset */
 	s->delays_us[0] = 1000;
@@ -1121,6 +1249,12 @@ static int imx386_probe(struct i2c_client *client)
 	s->reset = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
 	if (IS_ERR(s->reset))
 		return dev_err_probe(dev, PTR_ERR(s->reset), "reset\n");
+
+	if (s->module && s->module->tele) {
+		ret = imx858_tele_get_pins(s);
+		if (ret)
+			return ret;
+	}
 
 	ret = imx386_load_data(s);
 	if (ret)
@@ -1209,6 +1343,7 @@ static const struct of_device_id imx386_of_match[] = {
 	/* Pixel 9 Pro XL IMX858 modules use three C-PHY trios. */
 	{ .compatible = "sony,imx858", .data = (void *)IMX858_CHIP_ID },
 	{ .compatible = "google,komodo-imx858-front", .data = (void *)IMX858_CHIP_ID },
+	{ .compatible = "google,komodo-imx858-tele", .data = (void *)IMX858_CHIP_ID },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, imx386_of_match);
