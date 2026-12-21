@@ -453,6 +453,8 @@
 };
 
 &pinctrl_peric1 {
+	status = "okay";
+
 	komodo_hsi2c9_bus: hsi2c9-bus-pins {
 		samsung,pins = "gpp19-4", "gpp19-5";
 		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
@@ -465,11 +467,14 @@
 
 komodo_i2c9: &hsi2c9 {
 	clock-frequency = <950000>;
+	status = "okay";
 	pinctrl-names = "default";
 	pinctrl-0 = <&komodo_hsi2c9_bus>;
 };
 
 &pinctrl_hsi1 {
+	status = "okay";
+
 	komodo_haptic_reset: haptic-reset-pins {
 		samsung,pins = "gph2-3";
 		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
@@ -536,6 +541,40 @@ komodo_i2c9: &hsi2c9 {
 		enable-gpios = <&gph1 6 GPIO_ACTIVE_HIGH>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&komodo_nfc_reset>, <&komodo_nfc_pidle>;
-		status = "disabled";
+	};
+};
+
+/*
+ * NFC's path to the CPU: PERIC1 (USI9 and its I2C) for the bus, HSI1 for
+ * the controller's reset and idle lines.
+ */
+&cmu_hsi1 {
+	status = "okay";
+};
+
+&cmu_peric1 {
+	status = "okay";
+};
+
+&sysreg_peric1 {
+	status = "okay";
+};
+
+&usi9 {
+	status = "okay";
+};
+
+/*
+ * The ST54L's chip enable (gpa0-1) powers the whole chip, NFC and its
+ * secure element: stock's eSE node names it ese_chip_enable-gpio (DTBO
+ * 34). With it low the controller does not answer at 0x08 at all. Nothing
+ * here drives the eSE, so hold it high, as the Pixel 9a does.
+ */
+&gpa0 {
+	nfc-chip-enable-hog {
+		gpio-hog;
+		gpios = <1 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "nfc-chip-enable";
 	};
 };
