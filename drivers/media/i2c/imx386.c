@@ -36,6 +36,7 @@
 #include <media/v4l2-mediabus.h>
 
 #define IMX386_REG_MODE_SELECT		CCI_REG8(0x0100)
+#define IMX386_REG_CSI_LANE_MODE	CCI_REG8(0x0114)	/* CCS csi_lane_mode */
 #define IMX386_MODE_STANDBY		0x00
 #define IMX386_MODE_STREAMING		0x01
 #define IMX386_REG_ORIENTATION		CCI_REG8(0x0101)
@@ -219,6 +220,7 @@ struct imx386 {
 	struct regulator *supplies[IMX858_MAX_SUPPLIES];
 	u32 delays_us[3];	/* after the last supply, after MCLK, after reset */
 	u32 max_line_mbps;	/* receiver's line throughput, MB/s; 0: none */
+	u32 trios;		/* Komodo modules: C-PHY trios wired, from DT */
 
 	struct v4l2_ctrl_handler ctrls;
 	struct v4l2_ctrl *link_freq;
@@ -447,10 +449,20 @@ static int imx386_check_link_freqs(struct imx386 *s)
 		v4l2_fwnode_endpoint_free(&bus);
 		return dev_err_probe(s->dev, -EINVAL, "not a CSI-2 endpoint\n");
 	}
-	if (s->module && (bus.bus_type != V4L2_MBUS_CSI2_CPHY ||
-			  bus.bus.mipi_csi2.num_data_lanes != 3)) {
-		v4l2_fwnode_endpoint_free(&bus);
-		return dev_err_probe(s->dev, -EINVAL, "module needs three C-PHY trios\n");
+	/*
+	 * Komodo modules use C-PHY. The telephoto's record in the stock
+	 * camera HAL suggests two trios where the others have three.
+	 */
+	if (s->module) {
+		unsigned int n = bus.bus.mipi_csi2.num_data_lanes;
+
+		if (bus.bus_type != V4L2_MBUS_CSI2_CPHY ||
+		    !(n == 3 || (s->module->tele && n == 2))) {
+			v4l2_fwnode_endpoint_free(&bus);
+			return dev_err_probe(s->dev, -EINVAL,
+					     "unsupported C-PHY trio count %u\n", n);
+		}
+		s->trios = n;
 	}
 
 	/* Only modes whose link frequency the board allows are offered. */
@@ -940,6 +952,9 @@ static int imx386_enable_streams(struct v4l2_subdev *sd,
 		ret = imx386_write_table(s, s->mode->regs, s->mode->num_regs);
 	if (!ret && s->mode->line_length != s->mode->table_line_length)
 		cci_write(s->regmap, IMX386_REG_LINE_LENGTH, s->mode->line_length, &ret);
+	/* The data file is shared with three-trio modules; set the wired count. */
+	if (!ret && s->trios && s->trios != 3)
+		cci_write(s->regmap, IMX386_REG_CSI_LANE_MODE, s->trios - 1, &ret);
 	if (!ret)
 		ret = __v4l2_ctrl_handler_setup(&s->ctrls);
 	if (!ret)
@@ -957,7 +972,7 @@ static int imx386_enable_streams(struct v4l2_subdev *sd,
 	 */
 	{
 		u64 mode = 0, fc0 = 0, fc1 = 0, fll = 0, exp = 0, again = 0;
-		u64 dgain = 0, tp = 0;
+		u64 dgain = 0, tp = 0, lane_mode = 0;
 
 		cci_read(s->regmap, IMX386_REG_MODE_SELECT, &mode, NULL);
 		cci_read(s->regmap, IMX386_REG_FRAME_COUNT, &fc0, NULL);
@@ -968,6 +983,9 @@ static int imx386_enable_streams(struct v4l2_subdev *sd,
 		cci_read(s->regmap, IMX386_REG_ANALOG_GAIN, &again, NULL);
 		cci_read(s->regmap, IMX386_REG_DIGITAL_GAIN_GR, &dgain, NULL);
 		cci_read(s->regmap, IMX386_REG_TEST_PATTERN, &tp, NULL);
+		cci_read(s->regmap, IMX386_REG_CSI_LANE_MODE, &lane_mode, NULL);
+		dev_info(s->dev, "CSI lane mode register %llu (lanes or trios - 1)\n",
+			 lane_mode);
 		dev_info(s->dev, "streaming %ux%u: mode_select %llu, frame_count %llu -> %llu in 100 ms, mclk %lu Hz; frame_length %llu, exposure %llu, analogue gain %llu, digital gain 0x%llx, test pattern %llu\n",
 			 s->mode->width, s->mode->height, mode, fc0, fc1,
 			 clk_get_rate(s->mclk), fll, exp, again, dgain, tp);
