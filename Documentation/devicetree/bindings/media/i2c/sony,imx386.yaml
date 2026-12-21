@@ -37,6 +37,7 @@ allOf:
                 bus-type:
                   const: 1
                 data-lanes:
+                  minItems: 2
                   items:
                     - const: 1
                     - const: 2
