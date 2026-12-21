@@ -602,6 +602,40 @@
 		samsung,pin-drv = <2>;
 	};
 
+	/*
+	 * The telephoto, as stock's module_power_seq@3: its bus pads stay
+	 * floating inputs and its MCLK pad a low output until the sensor
+	 * is powered, then switch to their functions ("stream").
+	 */
+	cam_tele_i2c_idle: cam-tele-i2c-idle-pins {
+		samsung,pins = "gpp2-0", "gpp2-1";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_INPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <0>;
+	};
+
+	cam_tele_i2c_bus: cam-tele-i2c-bus-pins {
+		samsung,pins = "gpp2-0", "gpp2-1";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_3>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
+		samsung,pin-drv = <0>;
+	};
+
+	cam_tele_mclk_idle: cam-tele-mclk-idle-pins {
+		samsung,pins = "gpp7-0";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
+		samsung,pin-drv = <2>;
+		samsung,pin-val = <0>;
+	};
+
+	cam_tele_mclk: cam-tele-mclk-pins {
+		samsung,pins = "gpp7-0";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <2>;
+	};
+
 	cam_main_mclk: cam-main-mclk-pins {
 		samsung,pins = "gpp9-0";
 		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
@@ -2359,6 +2393,55 @@
 	};
 };
 
+
+/*
+ * The 5x telephoto, an IMX858 (stock's sensor-taotie-tele) at 0x33 on
+ * HSI2C1. Its OIS/EEPROM (0x61) shares the module's supplies and is
+ * not described yet.
+ */
+&usi1 {
+	status = "okay";
+};
+
+&hsi2c1 {
+	clock-frequency = <950000>;
+	status = "okay";
+
+	cam_tele: camera@33 {
+		compatible = "google,komodo-imx858-tele";
+		reg = <0x33>;
+		clocks = <&cmu_top CLK_DOUT_CIS_CLK2>;
+		assigned-clocks = <&cmu_top CLK_MOUT_CIS_CLK2>,
+				  <&cmu_top CLK_DOUT_CIS_CLK2>;
+		assigned-clock-parents = <&oscclk>, <0>;
+		assigned-clock-rates = <0>, <24576000>;
+		pinctrl-names = "default", "stream";
+		pinctrl-0 = <&cam_tele_i2c_idle &cam_tele_mclk_idle>;
+		pinctrl-1 = <&cam_tele_i2c_bus &cam_tele_mclk>;
+		reset-gpios = <&gpp2 2 GPIO_ACTIVE_LOW>;
+		afois-reset-gpios = <&gpp24 2 GPIO_ACTIVE_LOW>;
+		vbb-supply = <&cam_bb>;
+		vbuck-supply = <&cam_1v35>;
+		vdig-supply = <&cam_ldo7>;
+		vana-supply = <&cam_ldo3>;
+		vif-supply = <&cam_1v8>;
+		vaux-supply = <&cam_ldo5>;
+		sw3-supply = <&cam_sw3>;
+		firmware-name = "omamobile/camera/imx858-tele.bin";
+		orientation = <1>;	/* back */
+		rotation = <90>;	/* a guess: check on the phone */
+
+		port {
+			cam_tele_out: endpoint {
+				remote-endpoint = <&csis2_in>;
+				bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
+				data-lanes = <1 2 3>;
+				link-frequencies = /bits/ 64 <980992000>;
+			};
+		};
+	};
+};
+
 &usi5 {
 	status = "okay";
 };
@@ -2474,6 +2557,20 @@
 	port {
 		csis6_in: endpoint {
 			remote-endpoint = <&cam_front_out>;
+			bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
+			data-lanes = <1 2 3>;
+		};
+	};
+};
+
+/* Candidate telephoto link, from the stock camera HAL's link table. */
+&csis2 {
+	google,lrte-packet-delimiters;
+	status = "okay";
+
+	port {
+		csis2_in: endpoint {
+			remote-endpoint = <&cam_tele_out>;
 			bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
 			data-lanes = <1 2 3>;
 		};
