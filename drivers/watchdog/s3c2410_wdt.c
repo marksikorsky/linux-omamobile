@@ -151,7 +151,11 @@ static bool nowayout	= WATCHDOG_NOWAYOUT;
 static int tmr_margin;
 static int tmr_atboot	= S3C2410_WATCHDOG_ATBOOT;
 static int soft_noboot;
+static bool keep_in_suspend;
 
+module_param(keep_in_suspend, bool, 0644);
+MODULE_PARM_DESC(keep_in_suspend,
+		 "Leave a running watchdog counting through system suspend, reloaded with three of its periods, so that a suspend or resume that hangs ends in a reset (default=0)");
 module_param(tmr_margin,  int, 0);
 module_param(tmr_atboot,  int, 0);
 module_param(nowayout,   bool, 0);
@@ -932,6 +936,17 @@ static int s3c2410wdt_suspend(struct device *dev)
 	/* Save watchdog state, and turn it off. */
 	wdt->wtcon_save = readl(wdt->reg_base + S3C2410_WTCON);
 	wdt->wtdat_save = readl(wdt->reg_base + S3C2410_WTDAT);
+
+	/*
+	 * Nobody pings the watchdog from here until resume has finished:
+	 * give that three of its periods.
+	 */
+	if (keep_in_suspend && (wdt->wtcon_save & S3C2410_WTCON_ENABLE)) {
+		writel(min_t(u64, 3ULL * wdt->count, wdt->max_cnt),
+		       wdt->reg_base + S3C2410_WTCNT);
+		dev_info(dev, "watchdog kept running through suspend\n");
+		return 0;
+	}
 
 	ret = s3c2410wdt_enable(wdt, false);
 	if (ret < 0)
