@@ -1876,6 +1876,22 @@ static int gs101_ufs_suspend(struct exynos_ufs *ufs)
 	return 0;
 }
 
+/*
+ * A system sleep may take the power of the whole block, and with it what
+ * the driver set once at its start: the clock gating control, and the
+ * coherency of the host's memory accesses, without which it reads stale
+ * data past the CPU caches.
+ */
+static int gs101_ufs_resume(struct exynos_ufs *ufs)
+{
+	u32 reg;
+
+	reg = hci_readl(ufs, HCI_IOP_ACG_DISABLE);
+	hci_writel(ufs, reg & ~HCI_IOP_ACG_DISABLE_EN, HCI_IOP_ACG_DISABLE);
+
+	return exynos_ufs_shareability(ufs);
+}
+
 static int exynos_ufs_suspend(struct ufs_hba *hba, enum ufs_pm_op pm_op,
 	enum ufs_notify_change_status status)
 {
@@ -1898,6 +1914,14 @@ static int exynos_ufs_suspend(struct ufs_hba *hba, enum ufs_pm_op pm_op,
 static int exynos_ufs_resume(struct ufs_hba *hba, enum ufs_pm_op pm_op)
 {
 	struct exynos_ufs *ufs = ufshcd_get_variant(hba);
+	bool reinit = hba->quirks & UFSHCD_QUIRK_REINIT_PHY_ON_LINK_STARTUP;
+	int ret;
+
+	if (ufs->drv_data->resume) {
+		ret = ufs->drv_data->resume(ufs);
+		if (ret && reinit)
+			return ret;
+	}
 
 	if (!ufshcd_is_link_active(hba)) {
 		/*
@@ -1909,8 +1933,23 @@ static int exynos_ufs_resume(struct ufs_hba *hba, enum ufs_pm_op pm_op)
 		 * rpm_lvl 3 this runs on every runtime resume too); the
 		 * "sleep" state exists so the default is really written again.
 		 */
-		pinctrl_pm_select_default_state(hba->dev);
-		phy_power_on(ufs->phy);
+		ret = pinctrl_pm_select_default_state(hba->dev);
+		if (ret && reinit)
+			return ret;
+
+		if (reinit && pm_op == UFS_SYSTEM_PM && ufshcd_is_link_off(hba)) {
+			union phy_notify state = {
+				.ufs_state = PHY_UFS_PREPARE_LINK_RESET,
+			};
+
+			ret = phy_notify_state(ufs->phy, state);
+			if (ret)
+				return ret;
+		}
+
+		ret = phy_power_on(ufs->phy);
+		if (ret && reinit)
+			return ret;
 	}
 
 	exynos_ufs_config_smu(ufs);
@@ -2297,6 +2336,13 @@ static int zumapro_ufs_pre_link(struct exynos_ufs *ufs)
 	ret = ufshcd_dme_set(hba, UIC_ARG_MIB(PA_LOCAL_TX_LCC_ENABLE), 0x0);
 	if (ret)
 		return ret;
+	/*
+	 * The connection's attributes are locked while it is connected, and
+	 * after a system sleep the host comes out of its reset with it so.
+	 */
+	ret = ufshcd_dme_set(hba, UIC_ARG_MIB(T_CONNECTIONSTATE), CPORT_IDLE);
+	if (ret)
+		return ret;
 	ret = ufshcd_dme_set(hba, UIC_ARG_MIB(N_DEVICEID), 0x0);
 	if (ret)
 		return ret;
@@ -2538,6 +2584,7 @@ static const struct exynos_ufs_drv_data gs101_ufs_drvs = {
 	.post_link		= gs101_ufs_post_link,
 	.pre_pwr_change		= gs101_ufs_pre_pwr_change,
 	.suspend		= gs101_ufs_suspend,
+	.resume			= gs101_ufs_resume,
 };
 
 /*
@@ -2564,6 +2611,7 @@ static const struct exynos_ufs_drv_data gs201_ufs_drvs = {
 	.post_link		= gs101_ufs_post_link,
 	.pre_pwr_change		= gs101_ufs_pre_pwr_change,
 	.suspend		= gs101_ufs_suspend,
+	.resume			= gs101_ufs_resume,
 };
 
 /*
@@ -2583,6 +2631,7 @@ static const struct exynos_ufs_drv_data zuma_ufs_drvs = {
 	.iocc_mask		= UFS_GS101_SHARABLE,
 	.drv_init		= zuma_ufs_drv_init,
 	.suspend		= gs101_ufs_suspend,
+	.resume			= gs101_ufs_resume,
 	.pre_link		= zumapro_ufs_pre_link,
 	.post_link		= zumapro_ufs_post_link,
 	.pre_pwr_change		= zumapro_ufs_pre_pwr_change,
@@ -2592,7 +2641,8 @@ static const struct exynos_ufs_drv_data zumapro_ufs_drvs = {
 	.uic_attr		= &gs101_uic_attr,
 	.quirks			= UFSHCI_QUIRK_SKIP_MANUAL_WB_FLUSH_CTRL |
 				  UFSHCD_QUIRK_BROKEN_AUTO_HIBERN8 |
-				  UFSHCD_QUIRK_SKIP_DEF_UNIPRO_TIMEOUT_SETTING,
+				  UFSHCD_QUIRK_SKIP_DEF_UNIPRO_TIMEOUT_SETTING |
+				  UFSHCD_QUIRK_REINIT_PHY_ON_LINK_STARTUP,
 	.opts			= EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR |
 				  EXYNOS_UFS_OPT_UFSPR_SECURE |
 				  EXYNOS_UFS_OPT_TIMER_TICK_SELECT |
@@ -2601,6 +2651,7 @@ static const struct exynos_ufs_drv_data zumapro_ufs_drvs = {
 	.iocc_mask		= UFS_GS101_SHARABLE,
 	.drv_init		= zumapro_ufs_drv_init,
 	.suspend		= gs101_ufs_suspend,
+	.resume			= gs101_ufs_resume,
 	.pre_link		= zumapro_ufs_pre_link,
 	.post_link		= zumapro_ufs_post_link,
 	.pre_pwr_change		= zumapro_ufs_pre_pwr_change,

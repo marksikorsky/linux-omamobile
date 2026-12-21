@@ -484,6 +484,10 @@ static int gs101_wkup_irq_set_wake(struct irq_data *irqd, unsigned int on)
 	wakeup_reg = bit / BITS_PER_U32;
 	shift = bit - (wakeup_reg * BITS_PER_U32);
 
+	/* Tensor G4's CUSTOM bank has interrupts but no wake-up mask bits */
+	if (wakeup_reg >= MAX_WAKEUP_REG)
+		return 0;
+
 	if (!on)
 		eint_wake_mask_values[wakeup_reg] |= BIT_U32(shift);
 	else
@@ -674,10 +678,30 @@ static const struct exynos_irq_chip gs101_wkup_irq_chip __initconst = {
 };
 
 /*
- * Runtime EINT handling and s2idle wake: the wake-up EINTs are chained
- * on GIC SPIs that stay enabled through s2idle, so a wake-enabled pin
- * only has to stay unmasked. The G4 PMU system-wakeup masks are not
- * implemented, so deeper system sleep states cannot wake from these pins.
+ * Tensor G4's pin controllers take no retention data, so that their probe
+ * does not wait for the PMU: look its regmap up when the masks are written.
+ */
+static void
+zumapro_pinctrl_set_eint_wakeup_mask(struct samsung_pinctrl_drv_data *drvdata,
+				     struct exynos_irq_chip *irq_chip)
+{
+	struct regmap *pmu_regs = exynos_get_pmu_regmap();
+
+	if (IS_ERR(pmu_regs)) {
+		dev_warn(drvdata->dev,
+			 "No PMU syscon available. Wake-up mask will not be set.\n");
+		return;
+	}
+
+	for (int i = 0; i < irq_chip->eint_num_wakeup_reg; i++)
+		regmap_write(pmu_regs, irq_chip->eint_wake_mask_reg + i * 4,
+			     eint_wake_mask_values[i]);
+}
+
+/*
+ * In s2idle the wake-up EINTs are chained on GIC SPIs that stay enabled, so a
+ * wake-enabled pin only has to stay unmasked. For system sleep the PMU's
+ * wake-up masks say which of them may wake the SoC.
  */
 static const struct exynos_irq_chip zumapro_wkup_irq_chip __initconst = {
 	.chip = {
@@ -693,6 +717,9 @@ static const struct exynos_irq_chip zumapro_wkup_irq_chip __initconst = {
 	.eint_con = EXYNOS7_WKUP_ECON_OFFSET,
 	.eint_mask = EXYNOS7_WKUP_EMASK_OFFSET,
 	.eint_pend = EXYNOS7_WKUP_EPEND_OFFSET,
+	.eint_num_wakeup_reg = 3,
+	.eint_wake_mask_reg = GS101_EINT_WAKEUP_MASK,
+	.set_eint_wakeup_mask = zumapro_pinctrl_set_eint_wakeup_mask,
 };
 
 /* list of external wakeup controllers supported */
@@ -814,10 +841,30 @@ __init int exynos_eint_wkup_init(struct samsung_pinctrl_drv_data *d)
 	if (!wkup_np)
 		return -ENODEV;
 
+	/*
+	 * Tensor G4's wake-up mask bits are numbered per controller, as in
+	 * Google's pinctrl-gs.c: ALIVE from 0, FAR from 50, and CUSTOM beyond
+	 * the masks. Every wake-up bank has its bits, with or without
+	 * interrupts here, and the controllers probe in no fixed order.
+	 */
+	if (irq_chip == &zumapro_wkup_irq_chip) {
+		if (!strcmp(d->pin_banks[0].name, "gpa0"))
+			eint_num = 0;
+		else if (!strcmp(d->pin_banks[0].name, "gpa5"))
+			eint_num = 50;
+		else
+			eint_num = MAX_WAKEUP_REG * BITS_PER_U32;
+	}
+
 	bank = d->pin_banks;
 	for (i = 0; i < d->nr_banks; ++i, ++bank) {
 		if (bank->eint_type != EINT_TYPE_WKUP)
 			continue;
+
+		if (irq_chip == &zumapro_wkup_irq_chip) {
+			bank->eint_num = eint_num;
+			eint_num = eint_num + bank->nr_pins;
+		}
 
 		/* Keep unadvertised G4 bank interrupts under firmware ownership. */
 		if (irq_chip == &zumapro_wkup_irq_chip &&
@@ -853,8 +900,10 @@ __init int exynos_eint_wkup_init(struct samsung_pinctrl_drv_data *d)
 			return -ENXIO;
 		}
 
-		bank->eint_num = eint_num;
-		eint_num = eint_num + bank->nr_pins;
+		if (irq_chip != &zumapro_wkup_irq_chip) {
+			bank->eint_num = eint_num;
+			eint_num = eint_num + bank->nr_pins;
+		}
 
 		if (!fwnode_property_present(bank->fwnode, "interrupts")) {
 			bank->eint_type = EINT_TYPE_WKUP_MUX;
@@ -956,7 +1005,8 @@ void gs101_pinctrl_suspend(struct samsung_pin_bank *bank)
 	struct exynos_eint_gpio_save *save = bank->soc_priv;
 	const void __iomem *regs = bank->eint_base;
 
-	if (bank->eint_type == EINT_TYPE_GPIO) {
+	/* a controller whose GPIO EINTs were never set up has nothing to save */
+	if (bank->eint_type == EINT_TYPE_GPIO && save && bank->irq_chip) {
 		save->eint_con = readl(regs + EXYNOS_GPIO_ECON_OFFSET
 				       + bank->eint_offset);
 
@@ -1014,7 +1064,7 @@ void gs101_pinctrl_resume(struct samsung_pin_bank *bank)
 	void __iomem *eint_fltcfg0 = regs + EXYNOS_GPIO_EFLTCON_OFFSET
 		     + bank->eint_fltcon_offset;
 
-	if (bank->eint_type == EINT_TYPE_GPIO) {
+	if (bank->eint_type == EINT_TYPE_GPIO && save && bank->irq_chip) {
 		pr_debug("%s:     con %#010x => %#010x\n", bank->name,
 			 readl(regs + EXYNOS_GPIO_ECON_OFFSET
 			       + bank->eint_offset), save->eint_con);
