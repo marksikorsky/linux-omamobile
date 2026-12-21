@@ -251,13 +251,15 @@
 
 		regulators {
 			/*
-			 * The fingerprint sensor's 1.85 V, always on in stock's
-			 * DT; here its driver enables it. min = max records
-			 * stock's value.
+			 * The fingerprint sensor's supply, always on in stock's
+			 * DT; here its driver enables it. Stock's DT asks for
+			 * 1.85 V, but the firmware hands it over at 1.80 V and
+			 * owns the selector (LDO22S has no set-voltage op), so
+			 * the range takes both and nothing changes the voltage.
 			 */
 			udfps_1v85: ldo22s {
-				regulator-name = "udfps-1v85";
-				regulator-min-microvolt = <1850000>;
+				regulator-name = "udfps-1v8";
+				regulator-min-microvolt = <1800000>;
 				regulator-max-microvolt = <1850000>;
 			};
 		};
