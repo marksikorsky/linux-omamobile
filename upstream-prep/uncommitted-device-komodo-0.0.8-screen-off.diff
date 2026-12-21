@@ -1,0 +1,197 @@
+diff --git a/packages/omamobile-device-komodo/PKGBUILD b/packages/omamobile-device-komodo/PKGBUILD
+index 62c3ee40..25c01eae 100644
+--- a/packages/omamobile-device-komodo/PKGBUILD
++++ b/packages/omamobile-device-komodo/PKGBUILD
+@@ -38,6 +38,8 @@ package() {
+     "$pkgdir/usr/lib/modprobe.d/omamobile-komodo-gpu.conf"
+   install -Dm644 "$startdir/vendor/modprobe.d/omamobile-komodo-clk-acpm.conf" \
+     "$pkgdir/usr/lib/modprobe.d/omamobile-komodo-clk-acpm.conf"
++  install -Dm644 "$startdir/vendor/modprobe.d/omamobile-komodo-haptics.conf" \
++    "$pkgdir/usr/lib/modprobe.d/omamobile-komodo-haptics.conf"
+   install -Dm644 "$startdir/vendor/systemd/network/20-usb-gadget.network" \
+     "$pkgdir/usr/lib/systemd/network/20-usb-gadget.network"
+   install -Dm644 "$startdir/vendor/NetworkManager/conf.d/10-omamobile-usb.conf" \
+@@ -46,6 +48,8 @@ package() {
+     "$pkgdir/usr/lib/udev/rules.d/10-omamobile-storage.rules"
+   install -Dm644 "$startdir/vendor/udev/rules.d/20-omamobile-torch.rules" \
+     "$pkgdir/usr/lib/udev/rules.d/20-omamobile-torch.rules"
++  install -Dm644 "$startdir/vendor/udev/rules.d/72-omamobile-feedbackd.rules" \
++    "$pkgdir/usr/lib/udev/rules.d/72-omamobile-feedbackd.rules"
+   install -Dm644 "$startdir/vendor/systemd/system.conf.d/10-komodo-watchdog.conf" \
+     "$pkgdir/usr/lib/systemd/system.conf.d/10-komodo-watchdog.conf"
+   # The modem, the AoC sound card and the GPU clock: bring-up files that
+diff --git a/packages/omamobile-device-komodo/README.md b/packages/omamobile-device-komodo/README.md
+index 423b1509..550d685d 100644
+--- a/packages/omamobile-device-komodo/README.md
++++ b/packages/omamobile-device-komodo/README.md
+@@ -24,7 +24,32 @@ contains no firmware, raw captures, phone identifiers, or per-device data.
+ evidence and remaining work. The descriptor's NV partitions are for read-only
+ backup/check tooling; they are never placed on Linux's write allow-list.
+ 
+-Build and run the offline package checks with:
++## Idle power
++
++The idle power service sets `gs_decon.screen_off=1` when the built-in
++display driver exposes the parameter and its current value is zero.
++On the next DPMS off the controller stops sending black frames. DPMS on
++restarts them. This leaves the panel initialized, the modem online and
++Wi-Fi connected. It does not enable system suspend.
++
++To opt out, set `OMAMOBILE_KOMODO_STOP_FRAMES=0` in
++`/etc/omamobile/komodo-idle-power.conf` and restart
++`omamobile-komodo-idle-power.service`. Stopping the service restores the
++default if the service changed it. The setting applies on the next blank.
++
++## Haptics
++
++The udev rule marks the `cs40l26_vibra` input event device for feedbackd
++and gives the active seat access. It only takes effect when the kernel
++registers that device. The board description and the `cs40l26.wmfw` DSP
++firmware are separate prerequisites.
++
++The current driver holds the DSP awake while bound. The package blocks
++automatic module loading through udev pending idle power tests. For an
++explicit load during bring-up, the module option caps each hardware
++effect at 100 ms in case the stop event is lost.
++
++## Offline package checks
+ 
+ ```sh
+ ./test/all
+diff --git a/packages/omamobile-device-komodo/bin/omamobile-komodo-idle-power b/packages/omamobile-device-komodo/bin/omamobile-komodo-idle-power
+index a4dd01d8..46585cc1 100755
+--- a/packages/omamobile-device-komodo/bin/omamobile-komodo-idle-power
++++ b/packages/omamobile-device-komodo/bin/omamobile-komodo-idle-power
+@@ -1,9 +1,8 @@
+ #!/bin/bash
+ # SPDX-License-Identifier: MIT
+-# Pixel 9 Pro XL: two things this kernel leaves at full power while the phone
+-# idles, until it has its own policy for them (measured 2026-12-14 on the
+-# battery, panel off, one-minute means of the gauge's current: 495 mA before,
+-# about 410 mA with both; the modem up or not made no difference).
++# Pixel 9 Pro XL idle power. With the panel off, the first two changes
++# together reduced the one-minute mean from 495 mA to about 410 mA
++# on battery on 2026-12-14.
+ #
+ # - The memory interface (MIF) stays at the bootloader's 2028 MHz: stock's
+ #   devfreq lowers it between requests and nothing here asks. While every
+@@ -14,8 +13,11 @@
+ #   of that link (about 25 mA less, twice each way; SSH over it kept working).
+ #   OMAMOBILE_KOMODO_WIFI_L1=0 in /etc/omamobile/komodo-idle-power.conf
+ #   leaves the link as it is.
++# - The built-in gs_decon can stop sending black frames on DPMS off.
++#   Mode 1 masks the frame trigger. The panel stays initialized.
+ set -u
+ acpm=${OMAMOBILE_KOMODO_ACPM:-/sys/module/clk_acpm/parameters}
++screen_off=${OMAMOBILE_KOMODO_SCREEN_OFF_PATH:-/sys/module/gs_decon/parameters/screen_off}
+ drm=${OMAMOBILE_KOMODO_DRM:-/sys/class/drm}
+ net=${OMAMOBILE_KOMODO_NET:-/sys/class/net}
+ conf=${OMAMOBILE_KOMODO_IDLE_CONF:-/etc/omamobile/komodo-idle-power.conf}
+@@ -24,6 +26,7 @@ low=421000
+ say() { echo "omamobile-komodo-idle-power: $*"; }
+ 
+ OMAMOBILE_KOMODO_WIFI_L1=1
++OMAMOBILE_KOMODO_STOP_FRAMES=1
+ # shellcheck disable=SC1090
+ [[ -r $conf ]] && . "$conf"
+ 
+@@ -69,9 +72,25 @@ fi
+ # A wait that forks nothing: a read with a timeout on a FIFO nobody writes.
+ fifo=$(mktemp -u "${XDG_RUNTIME_DIR:-/run}/komodo-idle.XXXXXX") && mkfifo -m 600 "$fifo" && exec 3<> "$fifo" && rm -f "$fifo" \
+   || { say "cannot make the wait FIFO"; exit 1; }
+-restore() { [[ -n $acpm ]] && echo "$high" > "$acpm/mif_khz"; exit 0; }
++changed_frames=0
++restore() {
++  [[ -n $acpm ]] && echo "$high" > "$acpm/mif_khz"
++  if (( changed_frames )) && [[ -w $screen_off && $(<"$screen_off") == 1 ]]; then
++    echo 0 > "$screen_off"
++  fi
++  exit 0
++}
+ trap restore TERM INT
+ 
++# The parameter takes effect at the next DPMS off. Leave an explicit
++# panel-sleep policy (mode 2) and kernels without this knob alone.
++if [[ $OMAMOBILE_KOMODO_STOP_FRAMES == 1 && -w $screen_off && $(<"$screen_off") == 0 ]]; then
++  if echo 1 > "$screen_off"; then
++    changed_frames=1
++    say "stop black frames on DPMS off"
++  fi
++fi
++
+ now='' tick=0
+ while :; do
+   if [[ -n $acpm ]]; then
+diff --git a/packages/omamobile-device-komodo/systemd/omamobile-komodo-idle-power.service b/packages/omamobile-device-komodo/systemd/omamobile-komodo-idle-power.service
+index af346d13..e52bf457 100644
+--- a/packages/omamobile-device-komodo/systemd/omamobile-komodo-idle-power.service
++++ b/packages/omamobile-device-komodo/systemd/omamobile-komodo-idle-power.service
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: MIT
+ [Unit]
+-Description=Pixel 9 Pro XL idle power: slow memory while the panel is off, ASPM L1 on the Wi-Fi link
++Description=Pixel 9 Pro XL idle power for display, memory and Wi-Fi
+ After=systemd-modules-load.service
+ ConditionPathExists=/sys/module/clk_acpm
+ 
+diff --git a/packages/omamobile-device-komodo/test/all b/packages/omamobile-device-komodo/test/all
+index c1764359..2e16f489 100755
+--- a/packages/omamobile-device-komodo/test/all
++++ b/packages/omamobile-device-komodo/test/all
+@@ -59,6 +59,8 @@ for path in \
+   usr/share/alsa/ucm2/conf.d/aoc-snd-card/google,komodo-aoc-snd-card.conf \
+   usr/share/wireplumber/wireplumber.conf.d/55-komodo-aoc.conf \
+   usr/lib/udev/rules.d/20-omamobile-torch.rules \
++  usr/lib/udev/rules.d/72-omamobile-feedbackd.rules \
++  usr/lib/modprobe.d/omamobile-komodo-haptics.conf \
+   usr/lib/systemd/system.conf.d/10-komodo-watchdog.conf \
+   usr/lib/systemd/system/multi-user.target.wants/omamobile-komodo-root-ready.service \
+   usr/lib/systemd/system/multi-user.target.wants/omamobile-komodo-gpu.service \
+@@ -71,6 +73,18 @@ for path in \
+ done
+ pass "package() stages every declared runtime file"
+ 
++feedback_rule="$tmp/pkg/usr/lib/udev/rules.d/72-omamobile-feedbackd.rules"
++[[ $(grep -Ec 'TAG[+]=|FEEDBACKD_TYPE' "$feedback_rule") == 1 ]] || fail "one haptics access rule"
++grep -Fxq 'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="cs40l26_vibra", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"' \
++  "$feedback_rule" || fail "feedbackd is limited to the CS40L26 input device"
++if command -v udevadm >/dev/null && udevadm --help | grep -q '  verify '; then
++  udevadm verify "$feedback_rule" || fail "udev accepts the haptics rule"
++fi
++haptics_conf="$tmp/pkg/usr/lib/modprobe.d/omamobile-komodo-haptics.conf"
++grep -Fxq 'blacklist cs40l26_vibra' "$haptics_conf" || fail "CS40L26 requires an explicit load"
++grep -Fxq 'options cs40l26_vibra max_buzz_ms=100' "$haptics_conf" || fail "each haptic effect is bounded"
++pass "CS40L26 haptics require an explicit load and have a dedicated feedbackd rule"
++
+ grep -q 'KERNEL=="sda", MODE="0000"' \
+   "$tmp/pkg/usr/lib/udev/rules.d/10-omamobile-storage.rules" || fail "main UFS disk node stays inaccessible"
+ grep -q 'ENV{ID_PART_ENTRY_NAME}!="userdata"' \
+@@ -110,6 +124,7 @@ idle=$tmp/idle; mkdir -p "$idle/acpm" "$idle/drm/card0-DSI-1" "$idle/net/wlp1s0"
+ ln -s "$idle/pci/0000:00:00.0/0000:01:00.0" "$idle/net/wlp1s0/device"
+ printf '#!/bin/bash\necho "$*" >> "%s/setpci.log"\n[[ $3 == *=* ]] || echo 0040\n' "$idle" > "$idle/setpci"; chmod +x "$idle/setpci"
+ idle_run() { OMAMOBILE_KOMODO_ACPM=$idle/acpm OMAMOBILE_KOMODO_DRM=$idle/drm OMAMOBILE_KOMODO_NET=$idle/net \
++  OMAMOBILE_KOMODO_SCREEN_OFF_PATH=$idle/screen_off \
+   OMAMOBILE_KOMODO_SETPCI=$idle/setpci OMAMOBILE_KOMODO_IDLE_CONF=$idle/conf XDG_RUNTIME_DIR=$idle \
+   OMAMOBILE_KOMODO_IDLE_ONCE=1 bin/omamobile-komodo-idle-power >/dev/null; }
+ echo 2028000 > "$idle/acpm/mif_khz"; echo Off > "$idle/drm/card0-DSI-1/dpms"; idle_run
+@@ -123,3 +138,13 @@ echo On > "$idle/drm/card0-DSI-1/dpms"; idle_run
+ rm -r "$idle/drm/card0-DSI-1"; echo 2028000 > "$idle/acpm/mif_khz"; idle_run
+ [[ $(<"$idle/acpm/mif_khz") == 2028000 ]] || fail "no panel to read keeps the memory fast"
+ pass "idle power follows the panels and sets ASPM L1 upstream first"
++
++[[ ! -e $idle/screen_off ]] || fail "no display parameter on older kernels"
++echo 0 > "$idle/screen_off"; idle_run
++[[ $(<"$idle/screen_off") == 1 ]] || fail "DPMS off stops black frames"
++echo 2 > "$idle/screen_off"; idle_run
++[[ $(<"$idle/screen_off") == 2 ]] || fail "an existing panel sleep policy is preserved"
++echo OMAMOBILE_KOMODO_STOP_FRAMES=0 >> "$idle/conf"
++echo 0 > "$idle/screen_off"; idle_run
++[[ $(<"$idle/screen_off") == 0 ]] || fail "frame stopping can be disabled"
++pass "idle power stops black frames only when supported and enabled"
+diff --git a/packages/omamobile-device-komodo/version b/packages/omamobile-device-komodo/version
+index 5a5831ab..c5d54ec3 100644
+--- a/packages/omamobile-device-komodo/version
++++ b/packages/omamobile-device-komodo/version
+@@ -1 +1 @@
+-0.0.7
++0.0.9

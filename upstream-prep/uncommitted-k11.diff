@@ -1,0 +1,664 @@
+diff --git a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+index ba4ecb8f3..47d713ed8 100644
+--- a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
++++ b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+@@ -333,6 +333,9 @@ &acpm_ipc {
+ 
+ 	pmic-1 {
+ 		compatible = "samsung,s2mpg14-pmic";
++		interrupts = <GIC_SPI 74 IRQ_TYPE_LEVEL_HIGH>;
++		google,vgpio2ap-sysreg = <&sysreg_vgpio2ap>;
++		wakeup-source;
+ 
+ 		/* GPIO 0: the main camera's digital supply; GPIO 1: its OIS motor supply */
+ 		pmic_main_gpio: gpio {
+diff --git a/drivers/media/i2c/imx386.c b/drivers/media/i2c/imx386.c
+index 45e88f8cf..53d041151 100644
+--- a/drivers/media/i2c/imx386.c
++++ b/drivers/media/i2c/imx386.c
+@@ -162,7 +162,8 @@ struct imx386 {
+ 
+ 	struct clk *mclk;
+ 	struct gpio_desc *reset;
+-	u16 chip_id;	/* IMX386 (Pixel 7 Pro) or IMX712 (Pixel 9a), from the compatible */
++	u16 chip_id;
++	bool komodo_front;
+ 	struct regulator *supplies[IMX386_NUM_SUPPLIES];
+ 	u32 delays_us[3];	/* after the last supply, after MCLK, after reset */
+ 	u32 max_line_mbps;	/* receiver's line throughput, MB/s; 0: none */
+@@ -394,6 +395,11 @@ static int imx386_check_link_freqs(struct imx386 *s)
+ 		v4l2_fwnode_endpoint_free(&bus);
+ 		return dev_err_probe(s->dev, -EINVAL, "not a CSI-2 endpoint\n");
+ 	}
++	if (s->komodo_front && (bus.bus_type != V4L2_MBUS_CSI2_CPHY ||
++				bus.bus.mipi_csi2.num_data_lanes != 3)) {
++		v4l2_fwnode_endpoint_free(&bus);
++		return dev_err_probe(s->dev, -EINVAL, "front module needs three C-PHY trios\n");
++	}
+ 
+ 	/* Only modes whose link frequency the board allows are offered. */
+ 	for (i = 0; i < s->num_modes; i++) {
+@@ -460,12 +466,90 @@ static unsigned int imx386_link_freq_index(struct imx386 *s, s64 freq)
+  * Power
+  */
+ 
++/*
++ * Komodo's front module uses two SLG51002 load switches. Unlike the
++ * ultrawide IMX858, it needs XCLR released before MCLK starts. Delays
++ * follow each transition in module_power_seq@0 of the board description.
++ */
++static const struct {
++	const char *name;
++	unsigned int on_us;
++	unsigned int off_us;
++} imx858_front_supplies[] = {
++	{ "vbb",       0, 2000 },
++	{ "vbuck",     0, 7000 },
++	{ "sw1",       0,    0 },
++	{ "vif",    1000,    0 },
++	{ "sw2",    3000,    0 },
++};
++
++static_assert(ARRAY_SIZE(imx858_front_supplies) == IMX386_NUM_SUPPLIES);
++
++static int imx858_front_disable(struct imx386 *s, unsigned int count)
++{
++	int err = 0;
++	int ret;
++
++	if (count == IMX386_NUM_SUPPLIES) {
++		err = gpiod_set_value_cansleep(s->reset, 1);
++		fsleep(1000);
++	}
++	while (count) {
++		count--;
++		ret = regulator_disable(s->supplies[count]);
++		if (ret && !err)
++			err = ret;
++		if (imx858_front_supplies[count].off_us)
++			fsleep(imx858_front_supplies[count].off_us);
++	}
++
++	return err;
++}
++
++static int imx858_front_power_on(struct imx386 *s)
++{
++	unsigned int i;
++	int ret;
++
++	ret = gpiod_set_value_cansleep(s->reset, 1);
++	if (ret)
++		return ret;
++
++	for (i = 0; i < IMX386_NUM_SUPPLIES; i++) {
++		ret = regulator_enable(s->supplies[i]);
++		if (ret)
++			goto unwind;
++		if (imx858_front_supplies[i].on_us)
++			fsleep(imx858_front_supplies[i].on_us);
++	}
++
++	ret = gpiod_set_value_cansleep(s->reset, 0);
++	if (ret)
++		goto unwind;
++
++	ret = clk_prepare_enable(s->mclk);
++	if (ret)
++		goto unwind;
++	fsleep(6000);
++
++	return 0;
++
++unwind:
++	if (imx858_front_disable(s, i))
++		dev_err(s->dev, "front camera power rollback failed\n");
++
++	return ret;
++}
++
+ static int imx386_power_on(struct device *dev)
+ {
+ 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
+ 	struct imx386 *s = to_imx386(sd);
+ 	int i, ret;
+ 
++	if (s->komodo_front)
++		return imx858_front_power_on(s);
++
+ 	gpiod_set_value_cansleep(s->reset, 1);
+ 
+ 	for (i = 0; i < IMX386_NUM_SUPPLIES; i++) {
+@@ -500,6 +584,11 @@ static int imx386_power_off(struct device *dev)
+ 	struct imx386 *s = to_imx386(sd);
+ 	int i;
+ 
++	if (s->komodo_front) {
++		clk_disable_unprepare(s->mclk);
++		return imx858_front_disable(s, IMX386_NUM_SUPPLIES);
++	}
++
+ 	gpiod_set_value_cansleep(s->reset, 1);
+ 	fsleep(1000);
+ 	clk_disable_unprepare(s->mclk);
+@@ -986,6 +1075,7 @@ static int imx386_probe(struct i2c_client *client)
+ 
+ 	s->dev = dev;
+ 	s->chip_id = (uintptr_t)device_get_match_data(dev) ?: IMX386_CHIP_ID;
++	s->komodo_front = of_device_is_compatible(dev->of_node, "google,komodo-imx858-front");
+ 	v4l2_i2c_subdev_init(&s->sd, client, &imx386_subdev_ops);
+ 	/* its own name, for libcamera's sensor helper and tuning file */
+ 	if (s->chip_id == IMX858_CHIP_ID)
+@@ -997,16 +1087,17 @@ static int imx386_probe(struct i2c_client *client)
+ 		return PTR_ERR(s->regmap);
+ 
+ 	for (i = 0; i < IMX386_NUM_SUPPLIES; i++) {
+-		const char *name = imx386_supply_names[i];
++		const char *name = s->komodo_front ? imx858_front_supplies[i].name :
++						     imx386_supply_names[i];
+ 
+-		/* vbb and vbuck are optional; the module's own are not */
+-		if (i < 2)
++		/* Reject dummy supplies on the front module. */
++		if (s->komodo_front || i < 2)
+ 			s->supplies[i] = devm_regulator_get_optional(dev, name);
+ 		else
+ 			s->supplies[i] = devm_regulator_get(dev, name);
+ 		if (IS_ERR(s->supplies[i])) {
+ 			ret = PTR_ERR(s->supplies[i]);
+-			if (i < 2 && ret == -ENODEV) {
++			if (!s->komodo_front && i < 2 && ret == -ENODEV) {
+ 				s->supplies[i] = NULL;
+ 				continue;
+ 			}
+@@ -1115,8 +1206,9 @@ static const struct of_device_id imx386_of_match[] = {
+ 	{ .compatible = "sony,imx386", .data = (void *)IMX386_CHIP_ID },
+ 	/* Pixel 9a ultrawide: same CCS-style register map, own init and modes in its data file */
+ 	{ .compatible = "sony,imx712", .data = (void *)IMX712_CHIP_ID },
+-	/* Pixel 9 Pro XL ultrawide, front and telephoto: three C-PHY trios */
++	/* Pixel 9 Pro XL IMX858 modules use three C-PHY trios. */
+ 	{ .compatible = "sony,imx858", .data = (void *)IMX858_CHIP_ID },
++	{ .compatible = "google,komodo-imx858-front", .data = (void *)IMX858_CHIP_ID },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, imx386_of_match);
+diff --git a/drivers/phy/samsung/phy-samsung-ufs.c b/drivers/phy/samsung/phy-samsung-ufs.c
+index baa0dc60a..494412934 100644
+--- a/drivers/phy/samsung/phy-samsung-ufs.c
++++ b/drivers/phy/samsung/phy-samsung-ufs.c
+@@ -238,6 +238,18 @@ static int samsung_ufs_phy_notify_state(struct phy *phy,
+ 	const struct samsung_ufs_phy_cfg *cfg;
+ 	int i, err = -EINVAL;
+ 
++	/*
++	 * The host needs clocks and isolation released before reset. Its
++	 * link startup path will power-cycle and initialize the PHY again.
++	 * Invalidate the old state until that explicit phy_init() call.
++	 */
++	if (state.ufs_state == PHY_UFS_PREPARE_LINK_RESET) {
++		if (ufs_phy->drvdata != &tensor_zumapro_ufs_phy)
++			return -EOPNOTSUPP;
++		ufs_phy->ufs_phy_state = CFG_TAG_MAX;
++		return 0;
++	}
++
+ 	if (!ufs_phy->cfgs_hibern8)
+ 		return 0;
+ 
+diff --git a/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c b/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+index bab951eb0..cc40111fa 100644
+--- a/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
++++ b/drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+@@ -2568,66 +2568,92 @@ static const struct samsung_pin_ctrl zumapro_pin_ctrl[] __initconst = {
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_alive),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
+ 		.eint_wkup_init	= exynos_eint_wkup_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 1: CUSTOM */
+ 		.pin_banks	= zumapro_pin_custom,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_custom),
+ 		.eint_wkup_init	= exynos_eint_wkup_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 2: FAR */
+ 		.pin_banks	= zumapro_pin_far,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_far),
+ 		.eint_wkup_init	= exynos_eint_wkup_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 3: GSACORE0 */
+ 		.pin_banks	= zumapro_pin_gsacore0,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsacore0),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 4: GSACORE1 */
+ 		.pin_banks	= zumapro_pin_gsacore1,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsacore1),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 5: GSACORE2 */
+ 		.pin_banks	= zumapro_pin_gsacore2,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsacore2),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 6: GSACORE3 */
+ 		.pin_banks	= zumapro_pin_gsacore3,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsacore3),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 7: GSACTRL */
+ 		.pin_banks	= zumapro_pin_gsactrl,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsactrl),
+ 		.eint_wkup_init	= exynos_eint_wkup_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 8: HSI1 */
+ 		.pin_banks	= zumapro_pin_hsi1,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_hsi1),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 9: HSI2 */
+ 		.pin_banks	= zumapro_pin_hsi2,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_hsi2),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 10: HSI2UFS */
+ 		.pin_banks	= zumapro_pin_hsi2ufs,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_hsi2ufs),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 11: PERIC0 */
+ 		.pin_banks	= zumapro_pin_peric0,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_peric0),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	}, {
+ 		/* Controller 12: PERIC1 */
+ 		.pin_banks	= zumapro_pin_peric1,
+ 		.nr_banks	= ARRAY_SIZE(zumapro_pin_peric1),
+ 		.eint_gpio_init	= exynos_eint_gpio_init,
++		.suspend	= gs101_pinctrl_suspend,
++		.resume		= gs101_pinctrl_resume,
+ 	},
+ };
+ 
+diff --git a/drivers/pinctrl/samsung/pinctrl-exynos.c b/drivers/pinctrl/samsung/pinctrl-exynos.c
+index 959cf0a2e..7ea32a593 100644
+--- a/drivers/pinctrl/samsung/pinctrl-exynos.c
++++ b/drivers/pinctrl/samsung/pinctrl-exynos.c
+@@ -484,6 +484,10 @@ static int gs101_wkup_irq_set_wake(struct irq_data *irqd, unsigned int on)
+ 	wakeup_reg = bit / BITS_PER_U32;
+ 	shift = bit - (wakeup_reg * BITS_PER_U32);
+ 
++	/* Tensor G4's CUSTOM bank has interrupts but no wake-up mask bits */
++	if (wakeup_reg >= MAX_WAKEUP_REG)
++		return 0;
++
+ 	if (!on)
+ 		eint_wake_mask_values[wakeup_reg] |= BIT_U32(shift);
+ 	else
+@@ -674,10 +678,30 @@ static const struct exynos_irq_chip gs101_wkup_irq_chip __initconst = {
+ };
+ 
+ /*
+- * Runtime EINT handling and s2idle wake: the wake-up EINTs are chained
+- * on GIC SPIs that stay enabled through s2idle, so a wake-enabled pin
+- * only has to stay unmasked. The G4 PMU system-wakeup masks are not
+- * implemented, so deeper system sleep states cannot wake from these pins.
++ * Tensor G4's pin controllers take no retention data, so that their probe
++ * does not wait for the PMU: look its regmap up when the masks are written.
++ */
++static void
++zumapro_pinctrl_set_eint_wakeup_mask(struct samsung_pinctrl_drv_data *drvdata,
++				     struct exynos_irq_chip *irq_chip)
++{
++	struct regmap *pmu_regs = exynos_get_pmu_regmap();
++
++	if (IS_ERR(pmu_regs)) {
++		dev_warn(drvdata->dev,
++			 "No PMU syscon available. Wake-up mask will not be set.\n");
++		return;
++	}
++
++	for (int i = 0; i < irq_chip->eint_num_wakeup_reg; i++)
++		regmap_write(pmu_regs, irq_chip->eint_wake_mask_reg + i * 4,
++			     eint_wake_mask_values[i]);
++}
++
++/*
++ * In s2idle the wake-up EINTs are chained on GIC SPIs that stay enabled, so a
++ * wake-enabled pin only has to stay unmasked. For system sleep the PMU's
++ * wake-up masks say which of them may wake the SoC.
+  */
+ static const struct exynos_irq_chip zumapro_wkup_irq_chip __initconst = {
+ 	.chip = {
+@@ -693,6 +717,9 @@ static const struct exynos_irq_chip zumapro_wkup_irq_chip __initconst = {
+ 	.eint_con = EXYNOS7_WKUP_ECON_OFFSET,
+ 	.eint_mask = EXYNOS7_WKUP_EMASK_OFFSET,
+ 	.eint_pend = EXYNOS7_WKUP_EPEND_OFFSET,
++	.eint_num_wakeup_reg = 3,
++	.eint_wake_mask_reg = GS101_EINT_WAKEUP_MASK,
++	.set_eint_wakeup_mask = zumapro_pinctrl_set_eint_wakeup_mask,
+ };
+ 
+ /* list of external wakeup controllers supported */
+@@ -814,11 +841,31 @@ __init int exynos_eint_wkup_init(struct samsung_pinctrl_drv_data *d)
+ 	if (!wkup_np)
+ 		return -ENODEV;
+ 
++	/*
++	 * Tensor G4's wake-up mask bits are numbered per controller, as in
++	 * Google's pinctrl-gs.c: ALIVE from 0, FAR from 50, and CUSTOM beyond
++	 * the masks. Every wake-up bank has its bits, with or without
++	 * interrupts here, and the controllers probe in no fixed order.
++	 */
++	if (irq_chip == &zumapro_wkup_irq_chip) {
++		if (!strcmp(d->pin_banks[0].name, "gpa0"))
++			eint_num = 0;
++		else if (!strcmp(d->pin_banks[0].name, "gpa5"))
++			eint_num = 50;
++		else
++			eint_num = MAX_WAKEUP_REG * BITS_PER_U32;
++	}
++
+ 	bank = d->pin_banks;
+ 	for (i = 0; i < d->nr_banks; ++i, ++bank) {
+ 		if (bank->eint_type != EINT_TYPE_WKUP)
+ 			continue;
+ 
++		if (irq_chip == &zumapro_wkup_irq_chip) {
++			bank->eint_num = eint_num;
++			eint_num = eint_num + bank->nr_pins;
++		}
++
+ 		/* Keep unadvertised G4 bank interrupts under firmware ownership. */
+ 		if (irq_chip == &zumapro_wkup_irq_chip &&
+ 		    !fwnode_property_present(bank->fwnode, "interrupt-controller"))
+@@ -853,8 +900,10 @@ __init int exynos_eint_wkup_init(struct samsung_pinctrl_drv_data *d)
+ 			return -ENXIO;
+ 		}
+ 
+-		bank->eint_num = eint_num;
+-		eint_num = eint_num + bank->nr_pins;
++		if (irq_chip != &zumapro_wkup_irq_chip) {
++			bank->eint_num = eint_num;
++			eint_num = eint_num + bank->nr_pins;
++		}
+ 
+ 		if (!fwnode_property_present(bank->fwnode, "interrupts")) {
+ 			bank->eint_type = EINT_TYPE_WKUP_MUX;
+@@ -956,7 +1005,8 @@ void gs101_pinctrl_suspend(struct samsung_pin_bank *bank)
+ 	struct exynos_eint_gpio_save *save = bank->soc_priv;
+ 	const void __iomem *regs = bank->eint_base;
+ 
+-	if (bank->eint_type == EINT_TYPE_GPIO) {
++	/* a controller whose GPIO EINTs were never set up has nothing to save */
++	if (bank->eint_type == EINT_TYPE_GPIO && save && bank->irq_chip) {
+ 		save->eint_con = readl(regs + EXYNOS_GPIO_ECON_OFFSET
+ 				       + bank->eint_offset);
+ 
+@@ -1014,7 +1064,7 @@ void gs101_pinctrl_resume(struct samsung_pin_bank *bank)
+ 	void __iomem *eint_fltcfg0 = regs + EXYNOS_GPIO_EFLTCON_OFFSET
+ 		     + bank->eint_fltcon_offset;
+ 
+-	if (bank->eint_type == EINT_TYPE_GPIO) {
++	if (bank->eint_type == EINT_TYPE_GPIO && save && bank->irq_chip) {
+ 		pr_debug("%s:     con %#010x => %#010x\n", bank->name,
+ 			 readl(regs + EXYNOS_GPIO_ECON_OFFSET
+ 			       + bank->eint_offset), save->eint_con);
+diff --git a/drivers/soc/samsung/gs101-pmu.c b/drivers/soc/samsung/gs101-pmu.c
+index e511496dd..8321b84a5 100644
+--- a/drivers/soc/samsung/gs101-pmu.c
++++ b/drivers/soc/samsung/gs101-pmu.c
+@@ -359,6 +359,8 @@ static const struct regmap_range zuma_pmu_registers[] = {
+ 	regmap_reg_range(GS101_RST_STAT, GS101_RST_STAT),
+ 	/* HSI0's power status, read by Tensor G4's HSI0 clock driver */
+ 	regmap_reg_range(ZUMA_HSI0_STATUS, ZUMA_HSI0_STATUS),
++	/* which wake-up EINTs may end system sleep (pinctrl-exynos) */
++	regmap_reg_range(GS101_EINT_WAKEUP_MASK, GS101_EINT_WAKEUP_MASK3),
+ 	/* PHY isolation */
+ 	regmap_reg_range(GS101_PHY_CTRL_USB20, GS101_PHY_CTRL_USB20),
+ 	regmap_reg_range(ZUMA_PHY_CTRL_CSIS, ZUMA_PHY_CTRL_CSIS),
+@@ -436,7 +438,8 @@ int tensor_sec_reg_write(void *context, unsigned int reg, unsigned int val)
+ 
+ 	/* returns -EINVAL if access isn't allowed or 0 */
+ 	if (res.a0)
+-		pr_warn("%s(): SMC failed: %d\n", __func__, (int)res.a0);
++		pr_warn("%s(): SMC failed: %d (register %#x)\n", __func__,
++			(int)res.a0, reg);
+ 
+ 	return (int)res.a0;
+ }
+diff --git a/drivers/ufs/core/ufshcd.c b/drivers/ufs/core/ufshcd.c
+index d73c3e522..5c3f8b9c1 100644
+--- a/drivers/ufs/core/ufshcd.c
++++ b/drivers/ufs/core/ufshcd.c
+@@ -5343,9 +5343,9 @@ static int ufshcd_link_startup(struct ufs_hba *hba)
+ 
+ link_startup:
+ 	do {
+-		ufshcd_vops_link_startup_notify(hba, PRE_CHANGE);
+-
+-		ret = ufshcd_dme_link_startup(hba);
++		ret = ufshcd_vops_link_startup_notify(hba, PRE_CHANGE);
++		if (!ret || !(hba->quirks & UFSHCD_QUIRK_REINIT_PHY_ON_LINK_STARTUP))
++			ret = ufshcd_dme_link_startup(hba);
+ 
+ 		/* check if device is detected by inter-connect layer */
+ 		if (!ret && !ufshcd_is_device_present(hba)) {
+diff --git a/drivers/ufs/host/ufs-exynos.c b/drivers/ufs/host/ufs-exynos.c
+index 49d0ce212..0fd9ea28c 100644
+--- a/drivers/ufs/host/ufs-exynos.c
++++ b/drivers/ufs/host/ufs-exynos.c
+@@ -1876,6 +1876,22 @@ static int gs101_ufs_suspend(struct exynos_ufs *ufs)
+ 	return 0;
+ }
+ 
++/*
++ * A system sleep may take the power of the whole block, and with it what
++ * the driver set once at its start: the clock gating control, and the
++ * coherency of the host's memory accesses, without which it reads stale
++ * data past the CPU caches.
++ */
++static int gs101_ufs_resume(struct exynos_ufs *ufs)
++{
++	u32 reg;
++
++	reg = hci_readl(ufs, HCI_IOP_ACG_DISABLE);
++	hci_writel(ufs, reg & ~HCI_IOP_ACG_DISABLE_EN, HCI_IOP_ACG_DISABLE);
++
++	return exynos_ufs_shareability(ufs);
++}
++
+ static int exynos_ufs_suspend(struct ufs_hba *hba, enum ufs_pm_op pm_op,
+ 	enum ufs_notify_change_status status)
+ {
+@@ -1898,6 +1914,14 @@ static int exynos_ufs_suspend(struct ufs_hba *hba, enum ufs_pm_op pm_op,
+ static int exynos_ufs_resume(struct ufs_hba *hba, enum ufs_pm_op pm_op)
+ {
+ 	struct exynos_ufs *ufs = ufshcd_get_variant(hba);
++	bool reinit = hba->quirks & UFSHCD_QUIRK_REINIT_PHY_ON_LINK_STARTUP;
++	int ret;
++
++	if (ufs->drv_data->resume) {
++		ret = ufs->drv_data->resume(ufs);
++		if (ret && reinit)
++			return ret;
++	}
+ 
+ 	if (!ufshcd_is_link_active(hba)) {
+ 		/*
+@@ -1909,8 +1933,23 @@ static int exynos_ufs_resume(struct ufs_hba *hba, enum ufs_pm_op pm_op)
+ 		 * rpm_lvl 3 this runs on every runtime resume too); the
+ 		 * "sleep" state exists so the default is really written again.
+ 		 */
+-		pinctrl_pm_select_default_state(hba->dev);
+-		phy_power_on(ufs->phy);
++		ret = pinctrl_pm_select_default_state(hba->dev);
++		if (ret && reinit)
++			return ret;
++
++		if (reinit && pm_op == UFS_SYSTEM_PM && ufshcd_is_link_off(hba)) {
++			union phy_notify state = {
++				.ufs_state = PHY_UFS_PREPARE_LINK_RESET,
++			};
++
++			ret = phy_notify_state(ufs->phy, state);
++			if (ret)
++				return ret;
++		}
++
++		ret = phy_power_on(ufs->phy);
++		if (ret && reinit)
++			return ret;
+ 	}
+ 
+ 	exynos_ufs_config_smu(ufs);
+@@ -2295,6 +2334,13 @@ static int zumapro_ufs_pre_link(struct exynos_ufs *ufs)
+ 	if (ret)
+ 		return ret;
+ 	ret = ufshcd_dme_set(hba, UIC_ARG_MIB(PA_LOCAL_TX_LCC_ENABLE), 0x0);
++	if (ret)
++		return ret;
++	/*
++	 * The connection's attributes are locked while it is connected, and
++	 * after a system sleep the host comes out of its reset with it so.
++	 */
++	ret = ufshcd_dme_set(hba, UIC_ARG_MIB(T_CONNECTIONSTATE), CPORT_IDLE);
+ 	if (ret)
+ 		return ret;
+ 	ret = ufshcd_dme_set(hba, UIC_ARG_MIB(N_DEVICEID), 0x0);
+@@ -2538,6 +2584,7 @@ static const struct exynos_ufs_drv_data gs101_ufs_drvs = {
+ 	.post_link		= gs101_ufs_post_link,
+ 	.pre_pwr_change		= gs101_ufs_pre_pwr_change,
+ 	.suspend		= gs101_ufs_suspend,
++	.resume			= gs101_ufs_resume,
+ };
+ 
+ /*
+@@ -2564,6 +2611,7 @@ static const struct exynos_ufs_drv_data gs201_ufs_drvs = {
+ 	.post_link		= gs101_ufs_post_link,
+ 	.pre_pwr_change		= gs101_ufs_pre_pwr_change,
+ 	.suspend		= gs101_ufs_suspend,
++	.resume			= gs101_ufs_resume,
+ };
+ 
+ /*
+@@ -2583,6 +2631,7 @@ static const struct exynos_ufs_drv_data zuma_ufs_drvs = {
+ 	.iocc_mask		= UFS_GS101_SHARABLE,
+ 	.drv_init		= zuma_ufs_drv_init,
+ 	.suspend		= gs101_ufs_suspend,
++	.resume			= gs101_ufs_resume,
+ 	.pre_link		= zumapro_ufs_pre_link,
+ 	.post_link		= zumapro_ufs_post_link,
+ 	.pre_pwr_change		= zumapro_ufs_pre_pwr_change,
+@@ -2592,7 +2641,8 @@ static const struct exynos_ufs_drv_data zumapro_ufs_drvs = {
+ 	.uic_attr		= &gs101_uic_attr,
+ 	.quirks			= UFSHCI_QUIRK_SKIP_MANUAL_WB_FLUSH_CTRL |
+ 				  UFSHCD_QUIRK_BROKEN_AUTO_HIBERN8 |
+-				  UFSHCD_QUIRK_SKIP_DEF_UNIPRO_TIMEOUT_SETTING,
++				  UFSHCD_QUIRK_SKIP_DEF_UNIPRO_TIMEOUT_SETTING |
++				  UFSHCD_QUIRK_REINIT_PHY_ON_LINK_STARTUP,
+ 	.opts			= EXYNOS_UFS_OPT_SKIP_CONFIG_PHY_ATTR |
+ 				  EXYNOS_UFS_OPT_UFSPR_SECURE |
+ 				  EXYNOS_UFS_OPT_TIMER_TICK_SELECT |
+@@ -2601,6 +2651,7 @@ static const struct exynos_ufs_drv_data zumapro_ufs_drvs = {
+ 	.iocc_mask		= UFS_GS101_SHARABLE,
+ 	.drv_init		= zumapro_ufs_drv_init,
+ 	.suspend		= gs101_ufs_suspend,
++	.resume			= gs101_ufs_resume,
+ 	.pre_link		= zumapro_ufs_pre_link,
+ 	.post_link		= zumapro_ufs_post_link,
+ 	.pre_pwr_change		= zumapro_ufs_pre_pwr_change,
+diff --git a/drivers/ufs/host/ufs-exynos.h b/drivers/ufs/host/ufs-exynos.h
+index 9718c7870..1d2050127 100644
+--- a/drivers/ufs/host/ufs-exynos.h
++++ b/drivers/ufs/host/ufs-exynos.h
+@@ -193,6 +193,7 @@ struct exynos_ufs_drv_data {
+ 	int (*pre_hce_enable)(struct exynos_ufs *ufs);
+ 	int (*post_hce_enable)(struct exynos_ufs *ufs);
+ 	int (*suspend)(struct exynos_ufs *ufs);
++	int (*resume)(struct exynos_ufs *ufs);
+ };
+ 
+ struct ufs_phy_time_cfg {
+diff --git a/drivers/watchdog/s3c2410_wdt.c b/drivers/watchdog/s3c2410_wdt.c
+index 714eb0ed0..664f80a1f 100644
+--- a/drivers/watchdog/s3c2410_wdt.c
++++ b/drivers/watchdog/s3c2410_wdt.c
+@@ -151,7 +151,11 @@ static bool nowayout	= WATCHDOG_NOWAYOUT;
+ static int tmr_margin;
+ static int tmr_atboot	= S3C2410_WATCHDOG_ATBOOT;
+ static int soft_noboot;
++static bool keep_in_suspend;
+ 
++module_param(keep_in_suspend, bool, 0644);
++MODULE_PARM_DESC(keep_in_suspend,
++		 "Leave a running watchdog counting through system suspend, reloaded with three of its periods, so that a suspend or resume that hangs ends in a reset (default=0)");
+ module_param(tmr_margin,  int, 0);
+ module_param(tmr_atboot,  int, 0);
+ module_param(nowayout,   bool, 0);
+@@ -933,6 +937,17 @@ static int s3c2410wdt_suspend(struct device *dev)
+ 	wdt->wtcon_save = readl(wdt->reg_base + S3C2410_WTCON);
+ 	wdt->wtdat_save = readl(wdt->reg_base + S3C2410_WTDAT);
+ 
++	/*
++	 * Nobody pings the watchdog from here until resume has finished:
++	 * give that three of its periods.
++	 */
++	if (keep_in_suspend && (wdt->wtcon_save & S3C2410_WTCON_ENABLE)) {
++		writel(min_t(u64, 3ULL * wdt->count, wdt->max_cnt),
++		       wdt->reg_base + S3C2410_WTCNT);
++		dev_info(dev, "watchdog kept running through suspend\n");
++		return 0;
++	}
++
+ 	ret = s3c2410wdt_enable(wdt, false);
+ 	if (ret < 0)
+ 		return ret;
+diff --git a/include/linux/phy/phy.h b/include/linux/phy/phy.h
+index ea47975e2..bde860df4 100644
+--- a/include/linux/phy/phy.h
++++ b/include/linux/phy/phy.h
+@@ -56,6 +56,7 @@ enum phy_media {
+ enum phy_ufs_state {
+ 	PHY_UFS_HIBERN8_ENTER,
+ 	PHY_UFS_HIBERN8_EXIT,
++	PHY_UFS_PREPARE_LINK_RESET,
+ };
+ 
+ union phy_notify {
+diff --git a/include/ufs/ufshcd.h b/include/ufs/ufshcd.h
+index dfd302f2d..fa603286e 100644
+--- a/include/ufs/ufshcd.h
++++ b/include/ufs/ufshcd.h
+@@ -817,6 +817,9 @@ enum ufshcd_quirks {
+ 	 * allowed by M-PHY spec ver 6.0.
+ 	 */
+ 	UFSHCD_QUIRK_EXTENDED_TX_EQTR_ADAPT_LENGTH_L0L1L2L3	= 1 << 28,
++
++	/* Link startup requires successful PHY initialization after reset. */
++	UFSHCD_QUIRK_REINIT_PHY_ON_LINK_STARTUP		= 1 << 29,
+ };
+ 
+ enum ufshcd_caps {

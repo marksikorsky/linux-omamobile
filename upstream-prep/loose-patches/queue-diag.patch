@@ -1,0 +1,338 @@
+Subject: [LOCAL LAB] firmware: samsung: trace ACPM queues on Komodo s2idle return
+
+Distinguish a timeout after a mailbox submission from waiting for an
+available queue slot. Reuse the register values read by the transfer.
+Log at most eight PMIC and two DVFS and thermal requests each per wake,
+only when explicitly requested. No command or response data is logged.
+
+This is a diagnostic for the local Komodo kernel tree only.
+
+---
+
+diff --git a/drivers/firmware/samsung/exynos-acpm.c b/drivers/firmware/samsung/exynos-acpm.c
+--- a/drivers/firmware/samsung/exynos-acpm.c
++++ b/drivers/firmware/samsung/exynos-acpm.c
+@@ -28,7 +28,9 @@
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/slab.h>
++#include <linux/suspend.h>
+ #include <linux/types.h>
++#include <trace/events/power.h>
+ 
+ #include "exynos-acpm.h"
+ #include "exynos-acpm-dvfs.h"
+@@ -208,6 +210,141 @@
+ #define client_to_acpm_chan(c) container_of(c, struct acpm_chan, cl)
+ #define handle_to_acpm_info(h) container_of(h, struct acpm_info, handle)
+ 
++/* Komodo lab only. Observe values the transfer already read. */
++static bool trace_s2idle;
++module_param(trace_s2idle, bool, 0400);
++MODULE_PARM_DESC(trace_s2idle, "Sample the first ACPM transfers after s2idle");
++
++enum acpm_phase {
++	ACPM_OFF, ACPM_WAKE, ACPM_NOIRQ, ACPM_IRQ, ACPM_EARLY, ACPM_RESUME,
++};
++
++struct acpm_sample {
++	u32 phase, order, pending, seq;
++	u32 tx_front, tx_rear, rx_front, first_front, first_rear, last_front, last_rear;
++	u64 wake_us, begin;
++	const char *kind, *stage;
++	bool polled;
++};
++
++static u32 acpm_phase;
++static u64 acpm_wake_ns;
++static atomic_t acpm_seen[3];
++
++static void acpm_publish_phase(u32 next)
++{
++	/* Publish the wake timestamp and counters before readers see a phase. */
++	smp_store_release(&acpm_phase, next);
++}
++
++static void acpm_pm_event(void *unused, const char *action, int val, bool start)
++{
++	if (!strcmp(action, "machine_suspend") && val == PM_SUSPEND_TO_IDLE) {
++		if (start) {
++			WRITE_ONCE(acpm_phase, ACPM_OFF);
++			return;
++		}
++		WRITE_ONCE(acpm_wake_ns, ktime_get_ns());
++		for (unsigned int i = 0; i < ARRAY_SIZE(acpm_seen); i++)
++			atomic_set(&acpm_seen[i], 0);
++		acpm_publish_phase(ACPM_WAKE);
++		return;
++	}
++	if (!READ_ONCE(acpm_phase))
++		return;
++	if (!strcmp(action, "dpm_resume_noirq"))
++		acpm_publish_phase(start ? ACPM_NOIRQ : ACPM_IRQ);
++	else if (start && !strcmp(action, "dpm_resume_early"))
++		acpm_publish_phase(ACPM_EARLY);
++	else if (start && !strcmp(action, "dpm_resume"))
++		acpm_publish_phase(ACPM_RESUME);
++	else if ((start && !strcmp(action, "dpm_complete")) ||
++		 (!start && !strcmp(action, "suspend_enter")))
++		WRITE_ONCE(acpm_phase, ACPM_OFF);
++}
++
++static void acpm_stop_trace(void *unused)
++{
++	unregister_trace_suspend_resume(acpm_pm_event, NULL);
++	tracepoint_synchronize_unregister();
++	WRITE_ONCE(acpm_phase, ACPM_OFF);
++}
++
++static const char *acpm_request_kind(u32 id, const struct acpm_xfer *xfer)
++{
++	u32 reg, op;
++
++	if (id != 2 || xfer->txcnt < 2)
++		return "other";
++	/* Main PMIC only. Do not retain any register data. */
++	if ((xfer->txd[0] & 0xff00) != 0x0100)
++		return "other";
++	reg = xfer->txd[0] & 0xff;
++	op = xfer->txd[1] & 0xff;
++	if (op == 2 && reg >= 5 && reg <= 9)
++		return "mask";
++	if (op == 3 && reg == 0)
++		return "irq";
++	return "other";
++}
++
++static void acpm_sample_start(struct acpm_sample *s, struct acpm_chan *c,
++			      const struct acpm_xfer *xfer)
++{
++	/* Pair with acpm_publish_phase() before sampling the counters. */
++	u32 phase = smp_load_acquire(&acpm_phase);
++	unsigned int i;
++
++	if (!phase)
++		return;
++	switch (c->id) {
++	case 2:
++		i = 0;
++		break;
++	case 0:
++		i = 1;
++		break;
++	case 9:
++		i = 2;
++		break;
++	default:
++		return;
++	}
++	s->order = atomic_inc_return(&acpm_seen[i]);
++	if (s->order > (i ? 2 : 8))
++		return;
++	s->begin = ktime_get_ns();
++	s->wake_us = div_u64(s->begin - READ_ONCE(acpm_wake_ns), NSEC_PER_USEC);
++	s->kind = acpm_request_kind(c->id, xfer);
++	s->phase = phase;
++}
++
++static void acpm_sample_rx(struct acpm_sample *s, u32 front, u32 rear)
++{
++	if (!s->phase)
++		return;
++	if (!s->polled) {
++		s->first_front = front;
++		s->first_rear = rear;
++		s->polled = true;
++	}
++	s->last_front = front;
++	s->last_rear = rear;
++}
++
++static void acpm_sample_end(struct acpm_sample *s, struct acpm_chan *c, int ret)
++{
++	if (!s->phase)
++		return;
++
++	dev_info(c->acpm->dev,
++		 "s2idle ch=%u n=%u phase=%u kind=%s stage=%s seq=%u wake_us=%llu dur_us=%llu rc=%d qlen=%u busy=%u pre_tx=%u/%u pre_rx_front=%u polled=%u rx_first=%u/%u rx_last=%u/%u\n",
++		 c->id, s->order, s->phase, s->kind, s->stage, s->seq, s->wake_us,
++		 div_u64(ktime_get_ns() - s->begin, NSEC_PER_USEC), ret,
++		 c->qlen, s->pending, s->tx_front, s->tx_rear, s->rx_front, s->polled,
++		 s->first_front, s->first_rear, s->last_front, s->last_rear);
++}
++
+ /**
+  * acpm_get_saved_rx() - get the response if it was already saved.
+  * @achan:	ACPM channel info.
+@@ -233,13 +370,14 @@
+  * acpm_get_rx() - get response from RX queue.
+  * @achan:	ACPM channel info.
+  * @xfer:	reference to the transfer to get response for.
++ * @sample:       metadata for this transfer.
+  * @native_match: pointer to a boolean set to true if the thread natively
+  *                processed its own sequence number during this call.
+  *
+  * Return: 0 on success, -errno otherwise.
+  */
+ static int acpm_get_rx(struct acpm_chan *achan, const struct acpm_xfer *xfer,
+-		       bool *native_match)
++		       bool *native_match, struct acpm_sample *sample)
+ {
+ 	u32 rx_front, rx_seqnum, tx_seqnum, seqnum;
+ 	const void __iomem *base, *addr;
+@@ -252,6 +390,7 @@
+ 
+ 	rx_front = readl(achan->rx.front);
+ 	i = readl(achan->rx.rear);
++	acpm_sample_rx(sample, rx_front, i);
+ 
+ 	tx_seqnum = FIELD_GET(ACPM_PROTOCOL_SEQNUM, xfer->txd[0]);
+ 
+@@ -326,11 +465,13 @@
+  * acpm_dequeue_by_polling() - RX dequeue by polling.
+  * @achan:	ACPM channel info.
+  * @xfer:	reference to the transfer being waited for.
++ * @sample: metadata for this transfer.
+  *
+  * Return: 0 on success, -errno otherwise.
+  */
+ static int acpm_dequeue_by_polling(struct acpm_chan *achan,
+-				   const struct acpm_xfer *xfer)
++				   const struct acpm_xfer *xfer,
++				   struct acpm_sample *sample)
+ {
+ 	struct device *dev = achan->acpm->dev;
+ 	bool native_match;
+@@ -342,7 +483,7 @@
+ 
+ 	timeout = ktime_add_us(ktime_get(), ACPM_POLL_TIMEOUT_US);
+ 	do {
+-		ret = acpm_get_rx(achan, xfer, &native_match);
++		ret = acpm_get_rx(achan, xfer, &native_match, sample);
+ 		if (ret)
+ 			return ret;
+ 
+@@ -377,10 +518,12 @@
+  *
+  * @achan:		ACPM channel info.
+  * @next_tx_front:	next front index of the TX queue.
++ * @sample:		metadata for this transfer.
+  *
+  * Return: 0 on success, -errno otherwise.
+  */
+-static int acpm_wait_for_queue_slots(struct acpm_chan *achan, u32 next_tx_front)
++static int acpm_wait_for_queue_slots(struct acpm_chan *achan, u32 next_tx_front,
++				     struct acpm_sample *sample)
+ {
+ 	u32 val, ret;
+ 
+@@ -390,6 +533,8 @@
+ 	 */
+ 	ret = readl_poll_timeout(achan->rx.front, val, next_tx_front != val, 0,
+ 				 ACPM_TX_TIMEOUT_US);
++	sample->rx_front = val;
++	sample->stage = "rx_slot";
+ 	if (ret) {
+ 		dev_err(achan->acpm->dev, "RX front can not keep up with TX front.\n");
+ 		return ret;
+@@ -397,6 +542,8 @@
+ 
+ 	ret = readl_poll_timeout(achan->tx.rear, val, next_tx_front != val, 0,
+ 				 ACPM_TX_TIMEOUT_US);
++	sample->tx_rear = val;
++	sample->stage = "tx_slot";
+ 	if (ret)
+ 		dev_err(achan->acpm->dev, "TX queue is full.\n");
+ 
+@@ -458,14 +605,16 @@
+  *
+  * @achan:	ACPM channel info.
+  * @xfer:	reference to the transfer being waited for.
++ * @sample: metadata for this transfer.
+  *
+  * Return: 0 on success, -errno otherwise.
+  */
+ static int acpm_wait_for_message_response(struct acpm_chan *achan,
+-					  const struct acpm_xfer *xfer)
++					  const struct acpm_xfer *xfer,
++					  struct acpm_sample *sample)
+ {
+ 	/* Just polling mode supported for now. */
+-	return acpm_dequeue_by_polling(achan, xfer);
++	return acpm_dequeue_by_polling(achan, xfer, sample);
+ }
+ 
+ /**
+@@ -479,6 +628,7 @@
+ {
+ 	struct acpm_info *acpm = handle_to_acpm_info(handle);
+ 	struct exynos_mbox_msg msg;
++	struct acpm_sample sample = {};
+ 	struct acpm_chan *achan;
+ 	u32 idx, tx_front;
+ 	int ret;
+@@ -504,16 +654,22 @@
+ 	msg.chan_type = EXYNOS_MBOX_CHAN_TYPE_DOORBELL;
+ 
+ 	scoped_guard(mutex, &achan->tx_lock) {
++		if (trace_s2idle)
++			acpm_sample_start(&sample, achan, xfer);
+ 		tx_front = readl(achan->tx.front);
+ 		idx = (tx_front + 1) % achan->qlen;
+ 
+-		ret = acpm_wait_for_queue_slots(achan, idx);
++		sample.tx_front = tx_front;
++		if (sample.phase)
++			sample.pending = hweight_long(READ_ONCE(achan->bitmap_seqnum[0]));
++		ret = acpm_wait_for_queue_slots(achan, idx, &sample);
+ 		if (ret)
+-			return ret;
+-
++			goto report;
++
++		sample.stage = "prepare";
+ 		ret = acpm_prepare_xfer(achan, xfer);
+ 		if (ret)
+-			return ret;
++			goto report;
+ 
+ 		/* Write TX command. */
+ 		__iowrite32_copy(achan->tx.base + achan->mlen * tx_front,
+@@ -522,14 +678,21 @@
+ 		/* Advance TX front. */
+ 		writel(idx, achan->tx.front);
+ 
++		sample.stage = "send";
++		if (sample.phase)
++			sample.seq = achan->seqnum;
+ 		ret = mbox_send_message(achan->chan, (void *)&msg);
+ 		if (ret < 0)
+-			return ret;
++			goto report;
+ 
+ 		mbox_client_txdone(achan->chan, 0);
+ 	}
+ 
+-	return acpm_wait_for_message_response(achan, xfer);
++	sample.stage = "poll";
++	ret = acpm_wait_for_message_response(achan, xfer, &sample);
++report:
++	acpm_sample_end(&sample, achan, ret);
++	return ret;
+ }
+ 
+ /**
+@@ -850,6 +1013,13 @@
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "Failed to add devm action.\n");
+ 
++	if (trace_s2idle && of_machine_is_compatible("google,zumapro-komodo")) {
++		ret = register_trace_suspend_resume(acpm_pm_event, NULL);
++		if (!ret)
++			ret = devm_add_action_or_reset(dev, acpm_stop_trace, NULL);
++		if (ret)
++			dev_warn(dev, "s2idle diagnostics unavailable: %d\n", ret);
++	}
+ 	return devm_of_platform_populate(dev);
+ }
+ 

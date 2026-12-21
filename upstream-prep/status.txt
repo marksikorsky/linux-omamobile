@@ -1,0 +1,12 @@
+ M arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+ M drivers/media/i2c/imx386.c
+ M drivers/phy/samsung/phy-samsung-ufs.c
+ M drivers/pinctrl/samsung/pinctrl-exynos-arm64.c
+ M drivers/pinctrl/samsung/pinctrl-exynos.c
+ M drivers/soc/samsung/gs101-pmu.c
+ M drivers/ufs/core/ufshcd.c
+ M drivers/ufs/host/ufs-exynos.c
+ M drivers/ufs/host/ufs-exynos.h
+ M drivers/watchdog/s3c2410_wdt.c
+ M include/linux/phy/phy.h
+ M include/ufs/ufshcd.h

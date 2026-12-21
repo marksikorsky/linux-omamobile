@@ -1,0 +1,269 @@
+Subject: [PATCH] drm/gs-decon: allow Komodo to idle command-mode scanout
+
+A static user framebuffer currently consumes a full read and transfer each
+TE. Add an opt-in idle_scanout attribute for the Komodo 60 Hz hand-off.
+Stop repeating the image only after an event-backed flip has completed,
+vblank clients have gone away and six more frame transfers have finished.
+Wake on a commit or vblank request and keep the DPMS mask independent.
+Leave boot and fbdev in-place updates running.
+
+---
+diff --git a/drivers/gpu/drm/google/gs-decon.c b/drivers/gpu/drm/google/gs-decon.c
+--- a/drivers/gpu/drm/google/gs-decon.c
++++ b/drivers/gpu/drm/google/gs-decon.c
+@@ -406,6 +406,20 @@
+ 	bool panel_asleep;
+ 	bool going_down;
+ 
++	/*
++	 * Innermost lock. Vblank callbacks run under DRM's vbl_lock and
++	 * may be called with dc->lock already taken. Never nest either
++	 * of those locks inside idle_lock.
++	 */
++	spinlock_t idle_lock;
++	bool idle_capable;
++	bool idle_enabled;
++	bool idle_masked;
++	bool idle_source;
++	bool vblank_needed;
++	bool has_master;
++	unsigned int idle_frames;
++
+ 	/* the frame done count, for waiting on the next frame */
+ 	wait_queue_head_t frame_wq;
+ 	unsigned int fd_seq;
+@@ -593,6 +607,48 @@
+ 
+ 	return !readl_poll_timeout_atomic(dc->regs + DECON_SHD_REG_UP_REQ, req,
+ 					  !(req & dc->soc->shadow_update_mask), 1, poll_us);
++}
++
++static void gs_decon_set_trigger(struct gs_decon *dc, bool run);
++
++static void gs_decon_idle_wake_locked(struct gs_decon *dc)
++{
++	lockdep_assert_held(&dc->idle_lock);
++	if (dc->idle_masked) {
++		gs_decon_set_trigger(dc, true);
++		dc->idle_masked = false;
++	}
++	dc->idle_frames = 0;
++}
++
++/* Cancel an idle mask only. Never wake a DPMS-blanked output. */
++static void gs_decon_idle_cancel(struct gs_decon *dc)
++{
++	unsigned long flags;
++
++	if (!dc->idle_capable)
++		return;
++	spin_lock_irqsave(&dc->idle_lock, flags);
++	dc->idle_source = false;
++	gs_decon_idle_wake_locked(dc);
++	spin_unlock_irqrestore(&dc->idle_lock, flags);
++}
++
++/* FRAME_DONE is after the transfer, including any late shadow latch. */
++static void gs_decon_idle_frame_locked(struct gs_decon *dc)
++{
++	lockdep_assert_held(&dc->lock);
++	if (!dc->idle_capable || dc->flip_pending || dc->event)
++		return;
++
++	spin_lock(&dc->idle_lock);
++	if (dc->idle_enabled && dc->idle_source && dc->has_master &&
++	    !dc->vblank_needed && !dc->trigger_masked &&
++	    ++dc->idle_frames >= 6 && gs_decon_flip_latched(dc, 0)) {
++		gs_decon_set_trigger(dc, false);
++		dc->idle_masked = true;
++	}
++	spin_unlock(&dc->idle_lock);
+ }
+ 
+ static irqreturn_t gs_decon_fs_irq(int irq, void *data)
+@@ -644,6 +700,7 @@
+ 	/* a latch the frame start interrupt missed: don't wait a frame more */
+ 	if (dc->kms && dc->flip_pending && gs_decon_flip_latched(dc, 0))
+ 		gs_decon_flip_done_locked(dc, true);
++	gs_decon_idle_frame_locked(dc);
+ 	spin_unlock(&dc->lock);
+ 	wake_up(&dc->frame_wq);
+ 
+@@ -707,6 +764,8 @@
+ 	       dc->regs + DECON_SHD_REG_UP_REQ);
+ 	dc->scanout = addr;
+ 	dc->flip_pending = true;
++	/* Unmask only after the new address and request have been posted. */
++	gs_decon_idle_cancel(dc);
+ }
+ 
+ /*
+@@ -721,6 +780,7 @@
+ 	void *fb;
+ 	u32 val;
+ 
++	gs_decon_idle_cancel(dc);
+ 	if (dc->scanout == dc->boot_fb.start)
+ 		return;
+ 
+@@ -1073,6 +1133,8 @@
+ 	struct gs_decon *dc = drm_to_decon(crtc->dev);
+ 
+ 	/* only called for an active CRTC (DRM_PLANE_COMMIT_ACTIVE_ONLY) */
++	if (dc->hz != drm_mode_vrefresh(&new->mode))
++		gs_decon_idle_cancel(dc);
+ 	gs_decon_set_rate(dc, drm_mode_vrefresh(&new->mode));
+ }
+ 
+@@ -1093,6 +1155,17 @@
+ 		/* completed by the frame start that takes the new address */
+ 		WARN_ON(dc->event);
+ 		dc->event = event;
++		/* Never pause the boot buffer or in-place fbdev updates. */
++		if (dc->idle_capable && dc->scanout != dc->boot_fb.start) {
++			bool user_event;
++
++			spin_lock(&crtc->dev->event_lock);
++			user_event = !!event->base.file_priv;
++			spin_unlock(&crtc->dev->event_lock);
++			spin_lock(&dc->idle_lock);
++			dc->idle_source = user_event && dc->has_master;
++			spin_unlock(&dc->idle_lock);
++		}
+ 		dc->flip_armed = ktime_get();
+ 		mod_delayed_work(system_wq, &dc->flip_timeout,
+ 				 msecs_to_jiffies(GS_DECON_FLIP_TIMEOUT_MS));
+@@ -1107,8 +1180,14 @@
+ static void gs_decon_crtc_atomic_enable(struct drm_crtc *crtc,
+ 					struct drm_atomic_commit *state)
+ {
+-	gs_decon_screen_on(drm_to_decon(crtc->dev));
+-	drm_crtc_vblank_on(crtc);
++	struct gs_decon *dc = drm_to_decon(crtc->dev);
++	const struct drm_vblank_crtc_config config = { .offdelay_ms = 100 };
++
++	gs_decon_screen_on(dc);
++	if (READ_ONCE(dc->idle_enabled))
++		drm_crtc_vblank_on_config(crtc, &config);
++	else
++		drm_crtc_vblank_on(crtc);
+ }
+ 
+ static void gs_decon_crtc_atomic_disable(struct drm_crtc *crtc,
+@@ -1139,12 +1218,26 @@
+ 
+ static int gs_decon_enable_vblank(struct drm_crtc *crtc)
+ {
+-	/* the frame start interrupt stays on while the driver is bound */
++	struct gs_decon *dc = drm_to_decon(crtc->dev);
++
++	if (dc->idle_capable) {
++		spin_lock(&dc->idle_lock);
++		dc->vblank_needed = true;
++		gs_decon_idle_wake_locked(dc);
++		spin_unlock(&dc->idle_lock);
++	}
+ 	return 0;
+ }
+ 
+ static void gs_decon_disable_vblank(struct drm_crtc *crtc)
+ {
++	struct gs_decon *dc = drm_to_decon(crtc->dev);
++
++	if (dc->idle_capable) {
++		spin_lock(&dc->idle_lock);
++		dc->vblank_needed = false;
++		spin_unlock(&dc->idle_lock);
++	}
+ }
+ 
+ static const struct drm_crtc_helper_funcs gs_decon_crtc_helper_funcs = {
+@@ -1236,7 +1329,32 @@
+ 
+ DEFINE_DRM_GEM_DMA_FOPS(gs_decon_fops);
+ 
++static void gs_decon_master_set(struct drm_device *drm, struct drm_file *file,
++				bool from_open)
++{
++	struct gs_decon *dc = drm_to_decon(drm);
++	unsigned long flags;
++
++	spin_lock_irqsave(&dc->idle_lock, flags);
++	dc->has_master = true;
++	spin_unlock_irqrestore(&dc->idle_lock, flags);
++}
++
++static void gs_decon_master_drop(struct drm_device *drm, struct drm_file *file)
++{
++	struct gs_decon *dc = drm_to_decon(drm);
++	unsigned long flags;
++
++	spin_lock_irqsave(&dc->idle_lock, flags);
++	dc->has_master = false;
++	dc->idle_source = false;
++	gs_decon_idle_wake_locked(dc);
++	spin_unlock_irqrestore(&dc->idle_lock, flags);
++}
++
+ static const struct drm_driver gs_decon_driver = {
++	.master_set = gs_decon_master_set,
++	.master_drop = gs_decon_master_drop,
+ 	.driver_features = DRIVER_GEM | DRIVER_MODESET | DRIVER_ATOMIC,
+ 	.fops = &gs_decon_fops,
+ 	DRM_GEM_DMA_DRIVER_OPS,
+@@ -1347,9 +1465,38 @@
+ 			  lat_n ? div64_u64(lat_sum, lat_n) : 0, lat_max);
+ }
+ static DEVICE_ATTR_RO(stats);
++
++static ssize_t idle_scanout_show(struct device *dev, struct device_attribute *attr,
++				 char *buf)
++{
++	struct gs_decon *dc = dev_get_drvdata(dev);
++
++	return sysfs_emit(buf, "%u\n", READ_ONCE(dc->idle_enabled));
++}
++
++static ssize_t idle_scanout_store(struct device *dev, struct device_attribute *attr,
++				  const char *buf, size_t count)
++{
++	struct gs_decon *dc = dev_get_drvdata(dev);
++	unsigned long flags;
++	bool enable;
++
++	if (!dc->idle_capable)
++		return -EOPNOTSUPP;
++	if (kstrtobool(buf, &enable))
++		return -EINVAL;
++	spin_lock_irqsave(&dc->idle_lock, flags);
++	WRITE_ONCE(dc->idle_enabled, enable);
++	if (!enable)
++		gs_decon_idle_wake_locked(dc);
++	spin_unlock_irqrestore(&dc->idle_lock, flags);
++	return count;
++}
++static DEVICE_ATTR_RW(idle_scanout);
+ 
+ static struct attribute *gs_decon_attrs[] = {
+ 	&dev_attr_stats.attr,
++	&dev_attr_idle_scanout.attr,
+ 	NULL
+ };
+ ATTRIBUTE_GROUPS(gs_decon);
+@@ -1480,6 +1627,7 @@
+ 	dc->hz = GS_DECON_BOOT_HZ;
+ 	dc->max_hz = GS_DECON_BOOT_HZ;
+ 	spin_lock_init(&dc->lock);
++	spin_lock_init(&dc->idle_lock);
+ 	init_waitqueue_head(&dc->frame_wq);
+ 	INIT_DELAYED_WORK(&dc->flip_timeout, gs_decon_flip_timeout);
+ 	platform_set_drvdata(pdev, dc);
+@@ -1576,6 +1724,8 @@
+ 		ret = gs_decon_kms_init(dc);
+ 		if (ret)
+ 			return ret;
++		dc->idle_capable = !dc->dsim && dc->max_hz == GS_DECON_BOOT_HZ &&
++				   of_machine_is_compatible("google,zumapro-komodo");
+ 	}
+ 
+ 	ret = gs_decon_irqs_on(dc);

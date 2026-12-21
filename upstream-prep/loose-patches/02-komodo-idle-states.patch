@@ -1,0 +1,88 @@
+Subject: [PATCH 2/2] arm64: dts: exynos: record dormant Komodo CPU idle states
+
+Keep all states disabled pending supervised validation. Use the Komodo
+firmware timings per CPU type and the Linux idle-states binding. The
+separate vendor cluster power-down policy is outside this description.
+
+diff --git a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+--- a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
++++ b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+@@ -269,6 +269,78 @@
+ 		compatible = "google,km4";
+ 		reg = <0>;
+ 	};
++};
++
++/* Factory per-core timings only. No cluster or system idle states. */
++&{/cpus} {
++	idle-states {
++		entry-method = "psci";
++
++		komodo_a520_sleep: cpu-a520-sleep {
++			compatible = "arm,idle-state";
++			arm,psci-suspend-param = <0x00010000>;
++			local-timer-stop;
++			entry-latency-us = <70>;
++			exit-latency-us = <160>;
++			min-residency-us = <2000>;
++			idle-state-name = "C2";
++			status = "disabled";
++		};
++
++		komodo_a720_sleep: cpu-a720-sleep {
++			compatible = "arm,idle-state";
++			arm,psci-suspend-param = <0x00010000>;
++			local-timer-stop;
++			entry-latency-us = <150>;
++			exit-latency-us = <190>;
++			min-residency-us = <2500>;
++			idle-state-name = "C2";
++			status = "disabled";
++		};
++
++		komodo_x4_sleep: cpu-x4-sleep {
++			compatible = "arm,idle-state";
++			arm,psci-suspend-param = <0x00010000>;
++			local-timer-stop;
++			entry-latency-us = <235>;
++			exit-latency-us = <220>;
++			min-residency-us = <3500>;
++			idle-state-name = "C2";
++			status = "disabled";
++		};
++	};
++};
++
++&cpu0 {
++	cpu-idle-states = <&komodo_a520_sleep>;
++};
++
++&cpu1 {
++	cpu-idle-states = <&komodo_a520_sleep>;
++};
++
++&cpu2 {
++	cpu-idle-states = <&komodo_a520_sleep>;
++};
++
++&cpu3 {
++	cpu-idle-states = <&komodo_a520_sleep>;
++};
++
++&cpu4 {
++	cpu-idle-states = <&komodo_a720_sleep>;
++};
++
++&cpu5 {
++	cpu-idle-states = <&komodo_a720_sleep>;
++};
++
++&cpu6 {
++	cpu-idle-states = <&komodo_a720_sleep>;
++};
++
++&cpu7 {
++	cpu-idle-states = <&komodo_x4_sleep>;
+ };
+ 
+ /* Service both boot-enabled cluster watchdogs during early Linux startup. */

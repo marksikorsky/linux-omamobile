@@ -1,0 +1,26 @@
+diff --git a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+--- a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
++++ b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+@@ -13,6 +13,7 @@
+ #include <dt-bindings/leds/common.h>
+ #include <dt-bindings/clock/google,zumapro-acpm.h>
+ #include <dt-bindings/input/linux-event-codes.h>
++#include <dt-bindings/usb/pd.h>
+ #include "../exynos-pinctrl.h"
+ #include "zumapro.dtsi"
+ /* SoC reservations remain source-derived. Komodo's display handoff is added
+@@ -921,9 +922,12 @@
+ 		connector {
+ 			compatible = "usb-c-connector";
+ 			label = "USB-C";
+-			data-role = "dual";
++			data-role = "device";
+ 			power-role = "sink";
+-			try-power-role = "sink";
++			self-powered;
++			op-sink-microwatt = <2600000>;
++			sink-pdos = <PDO_FIXED(5000, 3000, PDO_FIXED_USB_COMM)
++				     PDO_FIXED(9000, 2200, 0)>;
+ 		};
+ 	};
+ 

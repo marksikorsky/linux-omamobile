@@ -1,0 +1,26 @@
+Subject: [PATCH 1/2] cpuidle: psci: default to WFI on Komodo test kernels
+
+Local test guard only. Keep all optional states off from the first
+registration, including the window before a later CPU fails to probe.
+Leave the rest of the PSCI machines unchanged.
+
+diff --git a/drivers/cpuidle/cpuidle-psci.c b/drivers/cpuidle/cpuidle-psci.c
+--- a/drivers/cpuidle/cpuidle-psci.c
++++ b/drivers/cpuidle/cpuidle-psci.c
+@@ -409,6 +409,16 @@
+ 		return ret;
+ 	}
+ 
++	/*
++	 * Local Komodo test guard. The core may schedule an idle state as
++	 * soon as this CPU registers, before all CPUs have been parsed.
++	 * Start with WFI alone even if a test DT exposes deeper states.
++	 */
++	if (of_machine_is_compatible("google,zumapro-komodo")) {
++		for (int i = 1; i < drv->state_count; i++)
++			drv->states[i].flags |= CPUIDLE_FLAG_OFF;
++	}
++
+ 	ret = cpuidle_register(drv, NULL);
+ 	if (ret)
+ 		goto deinit;
