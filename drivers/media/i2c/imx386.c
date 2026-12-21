@@ -221,6 +221,7 @@ struct imx386 {
 	u32 delays_us[3];	/* after the last supply, after MCLK, after reset */
 	u32 max_line_mbps;	/* receiver's line throughput, MB/s; 0: none */
 	u32 trios;		/* Komodo modules: C-PHY trios wired, from DT */
+	u32 flip;		/* readout flip: bit 0 horizontal, bit 1 vertical */
 
 	struct v4l2_ctrl_handler ctrls;
 	struct v4l2_ctrl *link_freq;
@@ -375,7 +376,8 @@ static int imx386_load_data(struct imx386 *s)
 	bayer = le16_to_cpu(h->bayer);
 	if (bayer >= ARRAY_SIZE(imx386_mbus_codes))
 		goto bad;
-	s->code = imx386_mbus_codes[bayer];
+	/* A mirrored readout moves the colour phase by a column or a row. */
+	s->code = imx386_mbus_codes[bayer ^ s->flip];
 	s->exposure_margin = le16_to_cpu(h->exposure_margin);
 
 	ret = imx386_parse_regs(s, le32_to_cpu(h->init_offset),
@@ -423,6 +425,11 @@ bad:
 	dev_err(s->dev, "%s: not a valid IMX386 data file\n", name);
 	return -EINVAL;
 }
+
+/* Bring-up: override the board's readout flip (-1: keep, 0-3) */
+static int flip = -1;
+module_param(flip, int, 0444);
+MODULE_PARM_DESC(flip, "Readout flip, bit 0 horizontal, bit 1 vertical (-1: from DT)");
 
 static int imx386_check_link_freqs(struct imx386 *s)
 {
@@ -955,6 +962,13 @@ static int imx386_enable_streams(struct v4l2_subdev *sd,
 	/* The data file is shared with three-trio modules; set the wired count. */
 	if (!ret && s->trios && s->trios != 3)
 		cci_write(s->regmap, IMX386_REG_CSI_LANE_MODE, s->trios - 1, &ret);
+	/* A folded lens mirrors the image: undo it in the readout. */
+	if (!ret && s->flip) {
+		u64 orient = 0;
+
+		cci_read(s->regmap, IMX386_REG_ORIENTATION, &orient, &ret);
+		cci_write(s->regmap, IMX386_REG_ORIENTATION, orient ^ s->flip, &ret);
+	}
 	if (!ret)
 		ret = __v4l2_ctrl_handler_setup(&s->ctrls);
 	if (!ret)
@@ -1273,6 +1287,11 @@ static int imx386_probe(struct i2c_client *client)
 		if (ret)
 			return ret;
 	}
+
+	device_property_read_u32(dev, "omamobile,readout-flip", &s->flip);
+	if (flip >= 0)
+		s->flip = flip;
+	s->flip &= 3;
 
 	ret = imx386_load_data(s);
 	if (ret)
