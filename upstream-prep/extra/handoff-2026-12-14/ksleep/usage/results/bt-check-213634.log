@@ -1,0 +1,36 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/standby/check-bt.py check...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/standby/check-bt.py check.
+Bluetooth cycle 1 registered yes powered yes
+Bluetooth cycle 2 registered yes powered yes
+Bluetooth cycle 3 registered yes powered yes
+Bluetooth cycle 4 registered yes powered yes
+Bluetooth cycle 5 registered yes powered yes
+unblock set for type bluetooth
+Bluetooth cycle 6 registered yes powered yes
+Bluetooth cycle 7 registered yes powered yes
+unblock set for type bluetooth
+Bluetooth cycle 8 registered yes powered yes
+unblock set for type bluetooth
+Bluetooth cycle 9 registered yes powered yes
+unblock set for type bluetooth
+Bluetooth cycle 10 registered yes powered yes
+block set for type bluetooth
+unblock set for type bluetooth
+Bluetooth cycle 11 registered yes powered yes
+unblock set for type bluetooth
+Bluetooth cycle 12 registered yes powered yes
+Bluetooth cycle 13 registered yes powered yes
+Bluetooth cycle 14 registered yes powered yes
+Bluetooth cycle 15 registered yes powered yes
+block set for type bluetooth
+unblock set for type bluetooth
+Bluetooth cycle 16 registered yes powered yes
+unblock set for type bluetooth
+Bluetooth cycle 17 registered yes powered yes
+Bluetooth cycle 18 registered yes powered yes
+Bluetooth cycle 19 registered yes powered yes
+unblock set for type bluetooth
+Bluetooth cycle 20 registered yes powered yes
+All cycles passed. Controller unchanged.
+komodo-bt-check-213634.service: Deactivated successfully.
+komodo-bt-check-213634.service: Consumed 6.390s CPU time over 34.813s wall clock time, 27M memory peak.

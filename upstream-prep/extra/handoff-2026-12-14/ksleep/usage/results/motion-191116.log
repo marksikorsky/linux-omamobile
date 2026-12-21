@@ -1,0 +1,17 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion.
+slot b successful: yes
+{"level":"1341","miss":0,"late":0}
+{"idle":false,"resume_ms":4.09,"flip_ms":36.91,"done_ms":43.46,"transfers":70,"seconds":1.1718,"flips":69,"late":0,"max_us":16608}
+{"idle":false,"resume_ms":4.39,"flip_ms":27.96,"done_ms":33.95,"transfers":70,"seconds":1.1763,"flips":70,"late":0,"max_us":16608}
+{"idle":true,"resume_ms":38.06,"flip_ms":45.61,"done_ms":51.31,"transfers":68,"seconds":1.1701,"flips":68,"late":0,"max_us":16608}
+{"idle":true,"resume_ms":43.61,"flip_ms":54.15,"done_ms":59.92,"transfers":67,"seconds":1.1746,"flips":68,"late":0,"max_us":16608}
+{"idle":true,"resume_ms":27.19,"flip_ms":30.25,"done_ms":37.59,"transfers":69,"seconds":1.1735,"flips":69,"late":0,"max_us":16608}
+{"idle":true,"resume_ms":43.6,"flip_ms":45.08,"done_ms":52.1,"transfers":68,"seconds":1.1711,"flips":68,"late":0,"max_us":16608}
+{"idle":false,"resume_ms":5.98,"flip_ms":59.82,"done_ms":65.6,"transfers":70,"seconds":1.1754,"flips":68,"late":0,"max_us":16608}
+{"idle":false,"resume_ms":4.63,"flip_ms":34.61,"done_ms":40.37,"transfers":70,"seconds":1.1709,"flips":69,"late":0,"max_us":16608}
+{"complete":true}
+{"idle_scanout":"0"}
+{"restored":"Off","mif":421000,"timeouts":0}
+komodo-scanout-191116.service: Deactivated successfully.
+komodo-scanout-191116.service: Consumed 3.320s CPU time over 1min 11.530s wall clock time, 24.5M memory peak.

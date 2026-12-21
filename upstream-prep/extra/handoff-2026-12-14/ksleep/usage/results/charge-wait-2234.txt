@@ -1,0 +1,13 @@
+22:34:12 Charging 20 348 1 Off configured 
+22:34:21 Charging 20 348 1 Off configured 
+22:34:30 Charging 20 348 1 Off configured 
+22:34:40 Charging 20 348 1 Off configured 
+22:34:49 Charging 20 348 1 Off configured 
+22:34:59 Charging 20 348 1 Off configured 
+22:35:08 Charging 20 348 1 Off configured 
+22:35:17 Charging 20 348 1 Off configured 
+22:35:27 Charging 20 348 1 Off configured 
+22:35:36 Charging 20 348 1 Off configured 
+22:35:45 Charging 20 348 1 Off configured 
+22:35:55 Charging 20 348 1 Off configured 
+22:36:04 Charging 20 348 1 Off configured 

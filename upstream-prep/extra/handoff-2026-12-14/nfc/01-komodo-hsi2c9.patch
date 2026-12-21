@@ -1,0 +1,41 @@
+Subject: [PATCH 1/2] arm64: dts: exynos: describe Komodo HSI2C9 pins
+
+Match the Komodo MP bus speed and pin states from factory DTBO 34.
+Keep the bus disabled while the shared clients are being checked.
+
+diff --git a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+--- a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
++++ b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+@@ -665,6 +665,15 @@
+ &pinctrl_peric1 {
+ 	status = "okay";
+ 
++	komodo_hsi2c9_bus: hsi2c9-bus-pins {
++		samsung,pins = "gpp19-4", "gpp19-5";
++		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-drv = <0>;
++		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
++		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
++	};
++
+ 	/* The LM3644's HWEN, stock's flash-en (dtbo fragment 107) */
+ 	komodo_torch_en: torch-enable-pins {
+ 		samsung,pins = "gpp24-1";
+@@ -951,6 +960,16 @@
+ 		compatible = "maxim,max77779-charger";
+ 		reg = <0x69>;
+ 	};
++};
++
++/*
++ * The NFC controller, haptics and eUSB repeater share HSI2C9.
++ * Leave SYSREG_PERIC1, USI9 and HSI2C9 disabled as in the SoC tree.
++ */
++&hsi2c9 {
++	clock-frequency = <950000>;
++	pinctrl-names = "default";
++	pinctrl-0 = <&komodo_hsi2c9_bus>;
+ };
+ 
+ /*

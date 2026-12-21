@@ -1,0 +1,9 @@
+14:22:56 start 2687000 1341
+14:23:01 2687000 1341 1341 2028000 4.009s 17041ticks 583.8mA fps60.1 flips1 touch0 misses0 cpu1.9% cpu7max46.2%
+14:23:05 2687000 1341 1341 2028000 4.012s 21137ticks 723.6mA fps60.1 flips0 touch0 misses0 cpu1.5% cpu7max46.5%
+14:23:10 1885000 1341 1341 2028000 4.009s 19085ticks 653.8mA fps60.4 flips0 touch0 misses0 cpu2.4% cpu7max0.0%
+14:23:14 1885000 1341 1341 2028000 4.009s 19042ticks 652.2mA fps60.1 flips2 touch0 misses0 cpu3.6% cpu7max0.0%
+14:23:18 1885000 1341 1341 2028000 4.010s 21325ticks 730.3mA fps60.1 flips0 touch0 misses0 cpu1.8% cpu7max0.0%
+restored 2687000 14:23:23
+RuntimeError: conditions changed
+post cap 2687000

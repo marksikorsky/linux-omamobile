@@ -1,0 +1,101 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/standby/standby.py series...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/standby/standby.py series.
+Start series 1
+CP2 sample RTC=17s interval=17.02s ticks=5888 mean_mA=47.51
+CP2 trace suspends 1, the SoC slept 1, stayed up 0
+CP2 trace last: SoC down count 1 -> 2, memory down count 1 -> 2
+CP2 trace last: wake-up status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0, clock gates handed back 40
+CP2 trace cycle: down 0x7ffcf stuck 0x0 up 0x7ffcf refused 0x0 waits 0 last 0x0 plane restored 1
+CP2 trace now: SoC down count 2, memory down count 2, firmware buffer found
+CP2 trace restored interfaces: 0x1fff
+CP2 trace cp2-core: guard 2 smc errors 0
+CP2 trace cp2: in 0xd wake 0xd ready 0xd released 0xd final 0xd lost 0xf errors 0x0 top 0x8573 -> 0xfff3
+CP2 trace now: wake-up enables 0x0 0x0, status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0
+CP2 trace now: CPU hints 0 0 0 0 0 0 0 0
+unblock set for type bluetooth
+unblock set for type bluetooth
+Verified frame_count, frame_done, TE 61 60 61 blank=ok
+CP2 RTC test passed. CP online.
+Mobile route restored
+Restored Wi-Fi, default route and power settings
+Passed series 1
+Start series 2
+block set for type bluetooth
+CP2 sample RTC=18s interval=17.94s ticks=5888 mean_mA=45.07
+CP2 trace suspends 1, the SoC slept 1, stayed up 0
+CP2 trace last: SoC down count 2 -> 3, memory down count 2 -> 3
+CP2 trace last: wake-up status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0, clock gates handed back 40
+CP2 trace cycle: down 0x7ffcf stuck 0x0 up 0x7ffcf refused 0x0 waits 0 last 0x0 plane restored 1
+CP2 trace now: SoC down count 3, memory down count 3, firmware buffer found
+CP2 trace restored interfaces: 0x1fff
+CP2 trace cp2-core: guard 2 smc errors 0
+CP2 trace cp2: in 0xd wake 0xd ready 0xd released 0xd final 0xd lost 0xf errors 0x0 top 0x8573 -> 0xfff3
+CP2 trace now: wake-up enables 0x0 0x0, status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0
+CP2 trace now: CPU hints 0 0 0 0 0 0 0 0
+unblock set for type bluetooth
+unblock set for type bluetooth
+Verified frame_count, frame_done, TE 60 61 60 blank=ok
+CP2 RTC test passed. CP online.
+Mobile route restored
+Restored Wi-Fi, default route and power settings
+Passed series 2
+Start series 3
+block set for type bluetooth
+CP2 sample RTC=18s interval=17.72s ticks=5470 mean_mA=42.39
+CP2 trace suspends 1, the SoC slept 1, stayed up 0
+CP2 trace last: SoC down count 3 -> 4, memory down count 3 -> 4
+CP2 trace last: wake-up status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0, clock gates handed back 40
+CP2 trace cycle: down 0x7ffcf stuck 0x0 up 0x7ffcf refused 0x0 waits 0 last 0x0 plane restored 1
+CP2 trace now: SoC down count 4, memory down count 4, firmware buffer found
+CP2 trace restored interfaces: 0x1fff
+CP2 trace cp2-core: guard 2 smc errors 0
+CP2 trace cp2: in 0xd wake 0xd ready 0xd released 0xd final 0xd lost 0xf errors 0x0 top 0x8573 -> 0xfff3
+CP2 trace now: wake-up enables 0x0 0x0, status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0
+CP2 trace now: CPU hints 0 0 0 0 0 0 0 0
+Verified frame_count, frame_done, TE 60 60 60 blank=ok
+CP2 RTC test passed. CP online.
+Mobile route restored
+Restored Wi-Fi, default route and power settings
+Passed series 3
+Start series 4
+block set for type bluetooth
+CP2 sample RTC=18s interval=17.27s ticks=6763 mean_mA=53.78
+CP2 trace suspends 1, the SoC slept 1, stayed up 0
+CP2 trace last: SoC down count 4 -> 5, memory down count 4 -> 5
+CP2 trace last: wake-up status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0, clock gates handed back 40
+CP2 trace cycle: down 0x7ffcf stuck 0x0 up 0x7ffcf refused 0x0 waits 0 last 0x0 plane restored 1
+CP2 trace now: SoC down count 5, memory down count 5, firmware buffer found
+CP2 trace restored interfaces: 0x1fff
+CP2 trace cp2-core: guard 2 smc errors 0
+CP2 trace cp2: in 0xd wake 0xd ready 0xd released 0xd final 0xd lost 0xf errors 0x0 top 0x8573 -> 0xfff3
+CP2 trace now: wake-up enables 0x0 0x0, status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0
+CP2 trace now: CPU hints 0 0 0 0 0 0 0 0
+unblock set for type bluetooth
+Verified frame_count, frame_done, TE 60 60 60 blank=ok
+CP2 RTC test passed. CP online.
+Mobile route restored
+Restored Wi-Fi, default route and power settings
+Passed series 4
+Start series 5
+block set for type bluetooth
+CP2 sample RTC=18s interval=17.71s ticks=4847 mean_mA=37.59
+CP2 trace suspends 1, the SoC slept 1, stayed up 0
+CP2 trace last: SoC down count 5 -> 6, memory down count 5 -> 6
+CP2 trace last: wake-up status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0, clock gates handed back 40
+CP2 trace cycle: down 0x7ffcf stuck 0x0 up 0x7ffcf refused 0x0 waits 0 last 0x0 plane restored 1
+CP2 trace now: SoC down count 6, memory down count 6, firmware buffer found
+CP2 trace restored interfaces: 0x1fff
+CP2 trace cp2-core: guard 2 smc errors 0
+CP2 trace cp2: in 0xd wake 0xd ready 0xd released 0xd final 0xd lost 0xf errors 0x0 top 0x8573 -> 0xfff3
+CP2 trace now: wake-up enables 0x0 0x0, status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0
+CP2 trace now: CPU hints 0 0 0 0 0 0 0 0
+unblock set for type bluetooth
+unblock set for type bluetooth
+Mobile route restored
+Stopped: interrupted or input activity <module>@197 main@189 cycle@162 main@569 supervised@539 check@178 require@61
+komodo-standby-series-200833.service: Main process exited, code=exited, status=1/FAILURE
+komodo-standby-series-200833.service: Failed with result 'exit-code'.
+komodo-standby-series-200833.service: Consumed 13.809s CPU time over 2min 7.369s wall clock time, 26.5M memory peak.
+STATUS:
+failed
+22

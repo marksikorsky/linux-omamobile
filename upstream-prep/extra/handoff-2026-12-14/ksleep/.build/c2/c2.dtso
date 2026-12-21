@@ -1,0 +1,74 @@
+/dts-v1/;
+/plugin/;
+
+/* Factory per-core timings only. No cluster or system idle states. */
+&{/cpus} {
+	idle-states {
+		entry-method = "psci";
+
+		komodo_a520_sleep: cpu-a520-sleep {
+			compatible = "arm,idle-state";
+			arm,psci-suspend-param = <0x00010000>;
+			local-timer-stop;
+			entry-latency-us = <70>;
+			exit-latency-us = <160>;
+			min-residency-us = <2000>;
+			idle-state-name = "C2";
+
+		};
+
+		komodo_a720_sleep: cpu-a720-sleep {
+			compatible = "arm,idle-state";
+			arm,psci-suspend-param = <0x00010000>;
+			local-timer-stop;
+			entry-latency-us = <150>;
+			exit-latency-us = <190>;
+			min-residency-us = <2500>;
+			idle-state-name = "C2";
+
+		};
+
+		komodo_x4_sleep: cpu-x4-sleep {
+			compatible = "arm,idle-state";
+			arm,psci-suspend-param = <0x00010000>;
+			local-timer-stop;
+			entry-latency-us = <235>;
+			exit-latency-us = <220>;
+			min-residency-us = <3500>;
+			idle-state-name = "C2";
+
+		};
+	};
+};
+
+&{/cpus/cpu@0} {
+	cpu-idle-states = <&komodo_a520_sleep>;
+};
+
+&{/cpus/cpu@100} {
+	cpu-idle-states = <&komodo_a520_sleep>;
+};
+
+&{/cpus/cpu@200} {
+	cpu-idle-states = <&komodo_a520_sleep>;
+};
+
+&{/cpus/cpu@300} {
+	cpu-idle-states = <&komodo_a520_sleep>;
+};
+
+&{/cpus/cpu@400} {
+	cpu-idle-states = <&komodo_a720_sleep>;
+};
+
+&{/cpus/cpu@500} {
+	cpu-idle-states = <&komodo_a720_sleep>;
+};
+
+&{/cpus/cpu@600} {
+	cpu-idle-states = <&komodo_a720_sleep>;
+};
+
+&{/cpus/cpu@700} {
+	cpu-idle-states = <&komodo_x4_sleep>;
+};

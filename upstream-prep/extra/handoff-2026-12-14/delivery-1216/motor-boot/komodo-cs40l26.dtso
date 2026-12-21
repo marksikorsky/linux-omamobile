@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Apply only after the HSI2C9 overlay. Load the driver separately. */
+/dts-v1/;
+/plugin/;
+
+&pinctrl_hsi1 {
+	komodo_haptic_reset: haptic-reset-pins {
+		samsung,pins = "gph2-3";
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+
+&hsi2c9 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	haptic-driver@43 {
+		compatible = "cirrus,cs40l26a";
+		reg = <0x43>;
+		interrupt-parent = <&gpa6>;
+		/* Inferred from Tegu. The stock Komodo tree leaves type unset. */
+		interrupts = <3 8>;
+		reset-gpios = <&gph2 3 1>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&komodo_haptic_reset>;
+		cirrus,boost-peak-microamp = <2500000>;
+		cirrus,boost-ctl-microvolt = <11000000>;
+		cirrus,lra-f0-hz = <130>;
+		cirrus,lra-redc-micro-ohms = <13000000>;
+		cirrus,vpbr-threshold-microvolt = <3008000>;
+		status = "okay";
+	};
+};

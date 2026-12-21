@@ -1,0 +1,14 @@
+power_save=off
+spacing=0.24
+36 packets transmitted, 36 received, 0% packet loss, time 8433ms
+rtt min/avg/max/mdev = 1.715/2.555/3.482/0.363 ms
+spacing=0.04
+36 packets transmitted, 36 received, 0% packet loss, time 1420ms
+rtt min/avg/max/mdev = 1.579/2.719/7.874/0.974 ms
+power_save=on
+spacing=0.24
+36 packets transmitted, 36 received, 0% packet loss, time 8434ms
+rtt min/avg/max/mdev = 2.088/2.762/3.886/0.401 ms
+spacing=0.04
+36 packets transmitted, 36 received, 0% packet loss, time 1425ms
+rtt min/avg/max/mdev = 2.083/2.555/3.453/0.281 ms

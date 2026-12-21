@@ -1,0 +1,12 @@
+CP2 sample RTC=3s interval=2.97s ticks=1814 mean_mA=83.88
+CP2 trace suspends 1, the SoC slept 1, stayed up 0
+CP2 trace last: SoC down count 2 -> 3, memory down count 2 -> 3
+CP2 trace last: wake-up status 0x20 0x0, EINT masks 0xfffbffff 0x3a7ffff 0x0, clock gates handed back 40
+CP2 trace cycle: down 0x7ffcf stuck 0x0 up 0x7ffcf refused 0x0 waits 0 last 0x0 plane restored 1
+CP2 trace now: SoC down count 3, memory down count 3, firmware buffer found
+CP2 trace restored interfaces: 0x1fff
+CP2 trace cp2-core: guard 2 smc errors 0
+CP2 trace cp2: in 0xd wake 0xf ready 0xf released 0xf final 0xf lost 0xf errors 0x0 top 0x8573 -> 0xfff3
+CP2 trace now: wake-up enables 0x0 0x0, status 0x20 0x0, EINT masks 0xfffbffff 0x3a7ffff 0x0
+CP2 trace now: CPU hints 0 0 0 0 0 0 0 0
+CP2 failed: PCIe not idle <module>@160 main@531 supervised@494 core_once@363 modem@164 require@59

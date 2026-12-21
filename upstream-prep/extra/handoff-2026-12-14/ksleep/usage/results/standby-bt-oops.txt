@@ -1,0 +1,40 @@
+Tue Dec 15 20:15:37 -03 2026
+Internal error: Oops: 0000000096000044 [#1]  SMP
+Workqueue: ttySAC-s3c2410_serial flush_to_ldisc
+pc : skb_queue_tail+0x40/0x70
+lr : skb_queue_tail+0x28/0x70
+Call trace:
+ skb_queue_tail+0x40/0x70 (P)
+ hci_recv_diag+0x4c/0x78 [bluetooth]
+ h4_recv_buf+0x90/0x2d0 [hci_uart]
+ bcm_recv+0x54/0x138 [hci_uart]
+ hci_uart_receive_buf+0x68/0x98 [hci_uart]
+ ttyport_receive_buf+0x60/0xe0
+ flush_to_ldisc+0x100/0x238
+ process_scheduled_works+0x1ac/0x510
+ worker_thread+0x278/0x3f8
+ kthread+0x10c/0x140
+ ret_from_fork+0x10/0x20
+tty_buffer_flush+0x40/0x1a0
+tty_ldisc_flush+0x3c/0x78
+tty_port_close_start+0x110/0x190
+tty_port_close+0x24/0x138
+uart_close+0x40/0xd8
+ttyport_close+0x5c/0xa8
+serdev_device_close+0x48/0x60
+hci_uart_unregister_device+0x78/0xb8 [hci_uart]
+bcm_serdev_remove+0x1c/0x30 [hci_uart]
+serdev_drv_remove+0x24/0x38
+device_release_driver_internal+0x174/0x290
+device_driver_detach+0x20/0x38
+unbind_store+0xcc/0x100
+drv_attr_store+0x2c/0x48
+[none] core processors platform devices freezer
+[s2idle] deep
+8329
+suspends 0, the SoC slept 0, stayed up 0
+last: SoC down count 0 -> 0, memory down count 0 -> 0
+last: wake-up status 0x0 0x0, EINT masks 0x0 0x0 0x0, clock gates handed back 0
+active
+21
+3642656

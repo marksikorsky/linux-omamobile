@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[Unit]
+Description=Pixel 9 Pro XL USB data after a cable re-plug (TCPC USB switch)
+After=systemd-modules-load.service
+ConditionPathExists=/sys/class/power_supply/max77779-charger/online
+
+[Service]
+ExecStart=/usr/bin/omamobile-komodo-usb-data
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

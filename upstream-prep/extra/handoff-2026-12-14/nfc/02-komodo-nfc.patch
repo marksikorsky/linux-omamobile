@@ -1,0 +1,51 @@
+Subject: [PATCH 2/2] arm64: dts: exynos: describe the Komodo NFC controller
+
+Use the ST54L transport and PMU clock pad available on Tensor G4. Use
+the interrupt polarity from the sibling Tegu and Comet descriptions.
+The board wiring comes from Komodo MP DTBO 34. Keep the controller
+disabled pending confirmation of shared chip power and IRQ behaviour.
+
+diff --git a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+--- a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
++++ b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+@@ -707,6 +707,20 @@
+ &pinctrl_hsi1 {
+ 	status = "okay";
+ 
++	komodo_nfc_pidle: nfc-pidle-pins {
++		samsung,pins = "gph1-3";
++		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
++		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
++		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_DOWN>;
++	};
++
++	komodo_nfc_reset: nfc-reset-pins {
++		samsung,pins = "gph1-6";
++		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
++		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
++		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
++	};
++
+ 	/* Bottom amplifier reset, stock dtbo fragment 58 */
+ 	komodo_amp_bottom_rst: amp-bottom-rst-pins {
+ 		samsung,pins = "gph2-1";
+@@ -970,6 +984,19 @@
+ 	clock-frequency = <950000>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&komodo_hsi2c9_bus>;
++
++	/* RST_N is the NCI enable. Shared chip power is separate. */
++	nfc@8 {
++		compatible = "st,st54l", "nxp,nxp-nci-i2c";
++		reg = <0x08>;
++		clocks = <&pmu_system_controller 0>;
++		interrupt-parent = <&gpa7>;
++		interrupts = <5 IRQ_TYPE_LEVEL_HIGH>;
++		enable-gpios = <&gph1 6 GPIO_ACTIVE_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&komodo_nfc_reset>, <&komodo_nfc_pidle>;
++		status = "disabled";
++	};
+ };
+ 
+ /*

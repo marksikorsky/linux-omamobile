@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+/* Offline graph fixture only. No usable bus or sensor in the default tree. */
+
+&pinctrl_peric0 {
+	tele_i2c_in: tele-i2c-in-pins {
+		samsung,pins = "gpp2-0", "gpp2-1";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_INPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <0>;
+	};
+
+	tele_i2c_fn: tele-i2c-fn-pins {
+		samsung,pins = "gpp2-0", "gpp2-1";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_3>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
+		samsung,pin-drv = <0>;
+	};
+
+	tele_mclk_out: tele-mclk-out-pins {
+		samsung,pins = "gpp7-0";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_OUTPUT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_DOWN>;
+		samsung,pin-drv = <2>;
+		samsung,pin-val = <0>;
+	};
+
+	tele_mclk_fn: tele-mclk-fn-pins {
+		samsung,pins = "gpp7-0";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <2>;
+	};
+};
+
+&hsi2c1 {
+	clock-frequency = <950000>;
+
+	cam_tele: camera@33 {
+		compatible = "google,komodo-imx858-tele";
+		reg = <0x33>;
+		status = "disabled";
+		clocks = <&cmu_top CLK_DOUT_CIS_CLK2>;
+		assigned-clocks = <&cmu_top CLK_MOUT_CIS_CLK2>,
+				  <&cmu_top CLK_DOUT_CIS_CLK2>;
+		assigned-clock-parents = <&oscclk>, <0>;
+		assigned-clock-rates = <0>, <24576000>;
+		pinctrl-names = "default", "stream";
+		pinctrl-0 = <&tele_i2c_in &tele_mclk_out>;
+		pinctrl-1 = <&tele_i2c_fn &tele_mclk_fn>;
+		reset-gpios = <&gpp2 2 GPIO_ACTIVE_LOW>;
+		afois-reset-gpios = <&gpp24 2 GPIO_ACTIVE_LOW>;
+		vbb-supply = <&cam_bb>;
+		vbuck-supply = <&cam_1v35>;
+		vdig-supply = <&cam_ldo7>;
+		vana-supply = <&cam_ldo3>;
+		vif-supply = <&cam_1v8>;
+		vaux-supply = <&cam_ldo5>;
+		sw3-supply = <&cam_sw3>;
+		firmware-name = "omamobile/camera/imx858-tele.bin";
+		orientation = <1>;
+
+		port {
+			cam_tele_out: endpoint {
+				remote-endpoint = <&csis2_in>;
+				bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
+				data-lanes = <1 2 3>;
+				link-frequencies = /bits/ 64 <980992000>;
+			};
+		};
+	};
+};
+
+&csis2 {
+	google,lrte-packet-delimiters;
+
+	port {
+		csis2_in: endpoint {
+			remote-endpoint = <&cam_tele_out>;
+			bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
+			data-lanes = <1 2 3>;
+		};
+	};
+};
+
+#ifdef KOMODO_SCHEMA_TEST
+/* For schema validation only. The default tree keeps the original aliases. */
+&usi1 { status = "okay"; };
+&hsi2c1 { status = "okay"; };
+&cam_tele { status = "okay"; };
+&csis2 { status = "okay"; };
+
+/* The driver honours bringup_link only when the 'l0' alias is present. */
+&csis0 {
+	/delete-property/ phy-names;
+	phys = <&csis_dcphy 0>;
+	interrupts = <GIC_SPI 467 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 479 IRQ_TYPE_LEVEL_HIGH>;
+	interrupt-names = "link", "core";
+};
+#endif

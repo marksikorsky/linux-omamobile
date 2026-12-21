@@ -1,0 +1,10 @@
+{"initial":"Off","level":"1341","miss":0,"locked":true,"rates":[2028000,2028000,2028000,2028000]}
+{"ready":"buffer","gpu":"G715"}
+{"phase":"read","wall":8.00048,"renders":1,"p50":7.583,"p95":7.583,"p99":7.583,"late":0,"gaps25":0,"skipped":0,"cycle":0,"mif":2028000,"seconds":8.00345,"ticks":24789,"mA":425.35,"watts":1.597,"scan":60.22,"flips":0,"late_flips":0,"temp":336,"cpu_pct":2.34,"gpu_ms":68,"cp_lock_ms":953,"c2":"off","entries":[0,0,0,0,0,0,0,0],"idle_us":[0,0,0,0,0,0,0,0],"rejected":[0,0,0,0,0,0,0,0]}
+{"phase":"scroll","wall":8.00012,"renders":480,"p50":7.109,"p95":7.599,"p99":8.269,"late":0,"gaps25":0,"skipped":0,"cycle":0,"mif":2028000,"seconds":8.00616,"ticks":32117,"mA":550.9,"watts":2.068,"scan":60.33,"flips":2,"late_flips":0,"temp":336,"cpu_pct":9.5,"gpu_ms":8002,"cp_lock_ms":1129,"c2":"off","entries":[0,0,0,0,0,0,0,0],"idle_us":[0,0,0,0,0,0,0,0],"rejected":[0,0,0,0,0,0,0,0]}
+{"phase":"open","wall":6.00009,"renders":360,"p50":12.42,"p95":14.876,"p99":15.599,"late":0,"gaps25":0,"skipped":0,"cycle":0,"mif":2028000,"seconds":6.00594,"ticks":26086,"mA":596.47,"watts":2.235,"scan":60.44,"flips":0,"late_flips":0,"temp":336,"cpu_pct":12.25,"gpu_ms":6004,"cp_lock_ms":794,"c2":"off","entries":[0,0,0,0,0,0,0,0],"idle_us":[0,0,0,0,0,0,0,0],"rejected":[0,0,0,0,0,0,0,0]}
+{"phase":"read","wall":8.00019,"renders":1,"p50":7.491,"p95":7.491,"p99":7.491,"late":0,"gaps25":0,"skipped":0,"cycle":1,"mif":2028000,"seconds":8.005,"ticks":29840,"mA":511.92,"watts":1.919,"scan":60.34,"flips":0,"late_flips":0,"temp":336,"cpu_pct":3.06,"gpu_ms":69,"cp_lock_ms":1107,"c2":"1234567","entries":[0,522,400,285,387,356,267,252],"idle_us":[0,5800520,3692489,4939023,6629605,5485293,6176363,4558203],"rejected":[0,3,4,2,9,8,6,0]}
+{"c2_restored":true}
+{"restored":"Off","mif":421000,"timeouts":0}
+RuntimeError: CPU7 too many rejected entries {'usage': [0, 1538, 915, 993, 796, 716, 815, 583], 'time': [0, 5969783, 4035441, 5156477, 3802386, 3161580, 3825940, 3159376], 'rejected': [0, 8, 61, 76, 42, 33, 47, 67]}
+komodo-usage-180743.service: Failed with result 'exit-code'.

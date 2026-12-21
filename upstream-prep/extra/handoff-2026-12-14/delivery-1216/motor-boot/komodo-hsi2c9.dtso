@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Local Komodo MP trial for the symbolized DTB in the sleep1 image. */
+/dts-v1/;
+/plugin/;
+
+&pinctrl_peric1 {
+	komodo_hsi2c9_bus: hsi2c9-bus-pins {
+		samsung,pins = "gpp19-4", "gpp19-5";
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <0>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+
+&sysreg_peric1 {
+	status = "okay";
+};
+
+&usi9 {
+	status = "okay";
+};
+
+&hsi2c9 {
+	clock-frequency = <950000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&komodo_hsi2c9_bus>;
+	status = "okay";
+};

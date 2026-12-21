@@ -1,0 +1,41 @@
+Tue Dec 15 22:22:44 -03 2026
+ 22:22:44 up 2 min,  2 users,  load average: 0.25, 0.17, 0.07
+slot b successful: yes
+androidboot.slot_suffix = "_b"
+active
+active
+active
+active
+NRestarts=0
+wlp1s0 600 
+rmnet0 700 
+usb0 2048 
+Off
+1341
+Charging
+16
+334
+ONLINE
+bluetooth unblocked
+wlan      unblocked
+[s2idle] deep
+[none] core processors platform devices freezer
+421000
+../../../../bus/platform/drivers/gs-decon-lab
+1
+flip_timeouts 0
+refresh_hz 60
+flips_late 0
+f7e35b209f6080bb0eddaffeabb3b167f84a82311b27b3054cc2e5b58287613e  standby/cp2_core.py
+4fc0771ed3a7e2880f955ec6d465fa9cb758c603882630e782a9661ce76b1db7  standby/cp2_rtc.py
+987e278a5a899c59863f060a9dea7841b56d551e9a1e0e034512c5ed398b293a  standby/standby.py
+b222c50a20dc148ade9d09a69aa083cddbbdbca14cbd61852ebadcb97240707d  standby/automatic.py
+b41a650ccba42fab55dbadf00e805298b55ddc797fef579d84e6c7a1dd48c361  standby/policy.py
+a27ef1c628dfaa4e3d67832b696279a6ffb7b237d8606dc3d2a6e98bd017434c  deep-test.sh
+8c62ccd75fc07289d554d43a0f26a615ffa21303b410f0c8c678e5fe8637b32c  usage/run.py
+lock True True
+touch IRQ 59 power IRQ 61 timer IRQs 58 57
+Controller retained True
+Modules verified
+RTC, Bluetooth and cameras ready
+USB configured

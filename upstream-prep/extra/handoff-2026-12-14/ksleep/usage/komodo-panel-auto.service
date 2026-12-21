@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[Unit]
+Description=Komodo display idle after desktop and memory policy are ready
+BindsTo=komodo-mif.service
+After=komodo-mif.service sddm.service
+ConditionPathExists=/sys/module/komodo_scan/parameters/screen_off
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=komodo-panel-idle
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/bash /usr/local/libexec/komodo-panel/panel-auto.sh start
+ExecStopPost=/usr/bin/bash /usr/local/libexec/komodo-panel/panel-auto.sh stop
+TimeoutStartSec=45s
+TimeoutStopSec=6s
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

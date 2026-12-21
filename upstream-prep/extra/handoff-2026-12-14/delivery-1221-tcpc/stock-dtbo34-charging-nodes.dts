@@ -1,0 +1,429 @@
+/* Pixel 9 Pro XL stock DTBO 34 (CP4A.261105.040.A1), decompiled; charging/PD nodes only. */
+/* ===== LN8411 direct charger (22 lines) ===== */
+			ln8411@6e {
+				status = "okay";
+				compatible = "ln8411";
+				reg = <0x6e>;
+				ln8411,psy_name = "dc-mains";
+				ln8411,input-itopoff = <0x7a120>;
+				google,usb-port-tz-name = "usbc-therm-adc";
+				ln8411,google_cpm = <&{/fragment@charging/__overlay__/google,cpm}>;
+				ln8411,input-current-limit = <0x2dc6c0>;
+				ln8411,si-fet-ovp-drive;
+
+				ln8411_gpio {
+					gpio-controller;
+					#gpio-cells = <0x02>;
+					ngpios = <0x01>;
+				};
+			};
+
+				ln8411@6e {
+					ln8411,google_cpm = <0x00>;
+				};
+
+/* ===== MAX77779 charger (42 lines) ===== */
+			max77779chrg@69 {
+				status = "okay";
+				compatible = "maxim,max77779chrg-i2c";
+				reg = <0x69>;
+				max77779,psy-name = "main-charger";
+				max77779,pmic = <&{/fragment@11/__overlay__/max77779pmic@66}>;
+				interrupt-parent = <&{/fragment@11/__overlay__/max77779pmic@66/max77779pmicirq}>;
+				interrupts = <0x02 0x08>;
+				interrupt-controller;
+				#interrupt-cells = <0x02>;
+				max77779,chg-term-voltage = <0x1130>;
+				max77779,wlc-en = <&{/fragment@22/__overlay__/ra9530@3b/p9xxx_gpio}>, <0x01 0x00>;
+				max77779,wlc-spoof = <&{/fragment@22/__overlay__/ra9530@3b/p9xxx_gpio}>, <0x05 0x00>;
+				max77779,wlc-spoof-vbyp = <0x06>;
+				max77779,wcin-inlim-headroom = <0x9c40>;
+				max77779,extbst-ctl = <&{/fragment@82/__overlay__/max77759tcpc@25/max77759_tcpc_gpio}>, <0x00 0x00>;
+				max77779,rx-to-rx-otg-en;
+				max77779,ext-otg-only;
+				max77779,wlc_notify_charge_disable;
+				max77779,reverse_12-en;
+				max77779,rtx-ready = <&{/fragment@22/__overlay__/ra9530@3b/p9xxx_gpio}>, <0x06 0x00>;
+				max77779,rtx-available = <&{/fragment@22/__overlay__/ra9530@3b/p9xxx_gpio}>, <0x07 0x00>;
+				phandle = <0x12>;
+
+				max77779_gpio {
+					gpio-controller;
+					#gpio-cells = <0x02>;
+					ngpios = <0x01>;
+					phandle = <0x29>;
+				};
+			};
+
+				max77779chrg@69 {
+					max77779,pmic = <0x00>;
+					interrupt-parent = <0x00>;
+					max77779,wlc-en = <0x00>;
+					max77779,wlc-spoof = <0x00>;
+					max77779,extbst-ctl = <0x00>;
+					max77779,rtx-ready = <0x00>;
+					max77779,rtx-available = <0x00>;
+				};
+
+/* ===== MAX77759/77779 TCPC (145 lines) ===== */
+			max77759tcpc@25 {
+				status = "okay";
+				compatible = "max77759tcpc";
+				reg = <0x25>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&{/fragment@84/__overlay__/usb-pd-irq}>;
+				interrupt-parent = <&gpa8>;
+				usbpd,usbpd_int = <&gpa8>, <0x03 0x01>;
+				usb-psy-name = "usb";
+				chg-psy-name = "gcpm";
+				in-switch-gpio = <&{/fragment@11/__overlay__/max77729pmic@66/max777x9_gpio}>, <0x05 0x01>;
+				conn = <&{/fragment@82/__overlay__/max77759tcpc@25/connector}>;
+				orientation-switch;
+				mode-switch;
+				svid = <0xff01>;
+				pullup-supply = <&{/fragment@1/__overlay__/s2mpg14mfd@0/regulators/LDO19M}>;
+				bcl-usb-voting;
+				ext-bst-ovp-clear-mv = <0x2710>;
+				phandle = <0x22>;
+
+				connector {
+					compatible = "usb-c-connector";
+					label = "USB-C";
+					data-role = "dual";
+					power-role = "dual";
+					try-power-role = "sink";
+					self-powered;
+					op-sink-microwatt = <0x27ac40>;
+					new-source-frs-typec-current = <0x02>;
+					usb-role-switch;
+					slow-charger-loop;
+					source-pdos = <0x3601905a>;
+					sink-pdos = <0x3601912c 0x2d0dc 0xc1a4323c>;
+					sink-vdos = <0xd14018d1 0x00 0x4ee10000 0x45800001 0x00 0x23800000>;
+					sink-vdos-v1 = <0xd00018d1 0x00 0x4ee10000>;
+					pd-revision = <0x3010108>;
+					phandle = <0x5d>;
+
+					altmodes {
+
+						displayport {
+							svid = <0xff01>;
+							vdo = <0x1cc6>;
+						};
+					};
+
+					ports {
+						#address-cells = <0x01>;
+						#size-cells = <0x00>;
+
+						port@0 {
+							reg = <0x00>;
+
+							endpoint {
+								remote-endpoint = <&{/fragment@82/__overlay__/max77759tcpc@25/ports/port@0/endpoint}>;
+								phandle = <0x60>;
+							};
+						};
+
+						port@1 {
+							reg = <0x01>;
+
+							endpoint {
+								remote-endpoint = <&{/fragment@82/__overlay__/max77759tcpc@25/ports/port@1/endpoint}>;
+								phandle = <0x61>;
+							};
+						};
+					};
+				};
+
+				ports {
+					#address-cells = <0x01>;
+					#size-cells = <0x00>;
+
+					port@0 {
+						reg = <0x00>;
+
+						endpoint {
+							remote-endpoint = <&{/fragment@82/__overlay__/max77759tcpc@25/connector/ports/port@0/endpoint}>;
+							phandle = <0x5e>;
+						};
+					};
+
+					port@1 {
+						reg = <0x01>;
+
+						endpoint {
+							remote-endpoint = <&{/fragment@82/__overlay__/max77759tcpc@25/connector/ports/port@1/endpoint}>;
+							phandle = <0x5f>;
+						};
+					};
+				};
+
+				max77759_tcpc_gpio {
+					gpio-controller;
+					#gpio-cells = <0x02>;
+					ngpios = <0x01>;
+					phandle = <0x1c>;
+				};
+			};
+
+				max77759tcpc@25 {
+					pinctrl-0 = <0x00>;
+					in-switch-gpio = <0x00>;
+					conn = <0x00>;
+					pullup-supply = <0x00>;
+
+					connector {
+
+						ports {
+
+							port@0 {
+
+								endpoint {
+									remote-endpoint = <0x00>;
+								};
+							};
+
+							port@1 {
+
+								endpoint {
+									remote-endpoint = <0x00>;
+								};
+							};
+						};
+					};
+
+					ports {
+
+						port@0 {
+
+							endpoint {
+								remote-endpoint = <0x00>;
+							};
+						};
+
+						port@1 {
+
+							endpoint {
+								remote-endpoint = <0x00>;
+							};
+						};
+					};
+				};
+
+/* ===== google,battery (step charging) (57 lines) ===== */
+			google,battery {
+				status = "okay";
+				compatible = "google,battery";
+				google,fg-psy-name = "max77779fg";
+				google,chg-temp-limits = <0x00 0x64 0xc8 0x1a4 0x1cc 0x1e0 0x226>;
+				google,chg-cv-limits = <0x401640 0x40d990 0x419ce0 0x426030 0x445c00>;
+				google,chg-cc-limits = <0x32 0x1e 0x1e 0x00 0x00 0x64 0x64 0x64 0x32 0x32 0x96 0x96 0x96 0x96 0x32 0x96 0x96 0x32 0x32 0x32 0x32 0x32 0x32 0x00 0x00 0x1e 0x00 0x00 0x00 0x00>;
+				google,ttf-temp-idx = <0x02>;
+				google,ttf-adapter = <0x1194>;
+				google,ttf-soc-table = <0x34 0x48 0x55 0x59 0x5d 0x5f 0x61 0x64>;
+				google,ttf-elap-table = <0x18 0x2f 0x41 0x52 0x79 0xaa 0xde 0x74>;
+				google,ttf-tier-table = <0x00 0x33 0x4c>;
+				google,fv-uv-resolution = <0x2710>;
+				google,fv-uv-margin-dpct = <0x401>;
+				google,cv-range-accuracy = <0x4e20>;
+				google,cv-otv-margin = <0x2ee0>;
+				google,cv-debounce-cnt = <0x03>;
+				google,cv-tier-ov-cnt = <0x0a>;
+				google,cv-tier-switch-cnt = <0x03>;
+				google,chg-rest-rate = <0x0f>;
+				google,chg-rest-soc = <0x50>;
+				google,bd-trickle-recharge-soc = <0x50>;
+				google,batt-vs-tz-name = "batt_vs";
+				google,temp-record-thr = <0x12c 0x15e 0x190>;
+				google,soc-record-thr = <0x5a 0x5a 0x5f>;
+				google,bhi-status-marginal = <0x4f>;
+				google,bhi-status-need-rep = <0x4f>;
+				google,bhi-cycle-grace = <0x64>;
+				google,bhi-algo-ver = <0x03>;
+				#thermal-sensor-cells = <0x00>;
+				#cooling-cells = <0x02>;
+				google,eeprom-pairing;
+				google,batt-voltage-critical = <0x319750>;
+				google,vbatt-crit-deadline-sec = <0x64>;
+				google,chg-battery-capacity = <0x134e>;
+				google,aact-cv-limits = <0x401640 0x40d990 0x419ce0 0x426030 0x445c00>;
+				google,aact-temp-limits = <0x00 0x64 0xc8 0x1a4 0x1cc 0x1e0 0x226>;
+				google,chg-aact-ecc = <0x00 0x12c 0x3e8>;
+				google,aact-cc-limits = <0x32 0x1e 0x1e 0x00 0x00 0x64 0x64 0x64 0x32 0x32 0x96 0x96 0x96 0x96 0x32 0x96 0x96 0x32 0x32 0x32 0x32 0x32 0x32 0x00 0x00 0x1e 0x00 0x00 0x00 0x00 0x32 0x1e 0x1e 0x00 0x00 0x64 0x64 0x64 0x32 0x32 0x8c 0x8c 0x8c 0x8c 0x32 0x8c 0x8c 0x32 0x32 0x32 0x32 0x32 0x32 0x00 0x00 0x1e 0x00 0x00 0x00 0x00 0x32 0x1e 0x1e 0x00 0x00 0x64 0x64 0x64 0x32 0x32 0x78 0x78 0x78 0x78 0x32 0x78 0x78 0x32 0x32 0x32 0x32 0x32 0x32 0x00 0x00 0x1e 0x00 0x00 0x00 0x00>;
+				google,chg-topoff-limits = <0xfa 0xfa 0xfa 0x1f4 0x1f4 0x1f4>;
+				google,ttf-report-max-ratio = <0x00>;
+				google,aacr-algo = <0x03>;
+				google,aacr-cliff-capacity-rate = <0x50>;
+				google,aacr-cycle-max = <0x3e8>;
+				phandle = <0x13>;
+
+				google,batt-id-1-atl {
+					google,batt-id = <0x01>;
+					google,aacr-ref-cycles = <0x64 0xc8 0x12c 0x190 0x1f4 0x258 0x3e8>;
+					google,aacr-ref-fade10 = <0x01 0x08 0x0f 0x16 0x1b 0x64 0xc8>;
+					google,aafv-ref-cycles = <0xc8 0x190 0x258 0x320 0x3e8 0x3e9>;
+					google,aafv-ref-offset = <0x00 0x14 0x28 0x3c 0x50 0x64>;
+					google,aacc-chg-temp = <0x00 0x226>;
+					google,aacc-chg-weights = <0x64 0x64 0x64 0x64 0x64 0x64 0x64 0x64 0x64 0x64 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00>;
+				};
+			};
+
+/* ===== google,cpm (charge policy manager) (32 lines) ===== */
+			google,cpm {
+				status = "okay";
+				compatible = "google,cpm";
+				#cooling-cells = <0x02>;
+				google,chg-power-supplies = "main-charger", "dc-mains";
+				google,dc_limit-demand = <0x88b80>;
+				google,dc_limit-vbatt = <0x426030>;
+				google,dc_limit-vbatt_min = <0x3567e0>;
+				google,dc_limit-vbatt_max = <0x4434f0>;
+				google,dc_limit-vbatt_high = <0x41fe88>;
+				google,tcpm-power-supply = <&{/fragment@82/__overlay__/max77759tcpc@25}>;
+				google,wlc_dc-power-supply = "wireless";
+				google,pps-awake;
+				google,taper_step-count = <0x01>;
+				google,wlc-dc-fcc-ua = <0x4b87f0>;
+				google,mdis-thermal-mitigation = <0x389c30 0x367d38 0x348938 0x324ee8 0x303f90 0x2e6300 0x2c8670 0x2ae090 0x293e98 0x27a470 0x260a48 0x238d90 0x2191c0 0x1fbd00 0x1e0780 0x1c7528 0x1b0210 0x19b220 0x185678 0x16fad0 0x1608a0 0x151670 0x149d58 0x142440 0x136ca8 0x12b128>;
+				google,mdis-out-sel-online = <0x01 0x02>;
+				google,mdis-out0-limits = <0x3d0900 0x3ae620 0x38c340 0x36a060 0x347d80 0x325aa0 0x3037c0 0x2e14e0 0x2bf200 0x29cf20 0x27ac40 0x258960 0x236680 0x2143a0 0x1f20c0 0x1cfde0 0x1adb00 0x18b820 0x169540 0x147260 0x124f80 0x102ca0 0xe09c0 0xbe6e0 0x9c400 0x7a120 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x100590 0xf4240 0xe7ef0 0xdbba0 0xcf850 0xc3500 0xb71b0 0xaae60 0x9eb10 0x927c0 0x86470 0x7a120 0x6ddd0 0x61a80>;
+				google,mdis-out1-limits = <0x711d08 0x6d2568 0x692dc8 0x653628 0x613e88 0x5d46e8 0x594f48 0x5557a8 0x516008 0x4d6868 0x4970c8 0x457928 0x418188 0x3d89e8 0x399248 0x359aa8 0x31a308 0x2dab68 0x29b3c8 0x25bc28 0x21c488 0x1dcce8 0x19d548 0x15dda8 0x11e608 0xf4240 0x493e00 0x4630c0 0x432380 0x401640 0x3d0900 0x39fbc0 0x36ee80 0x33e140 0x30d400 0x2dc6c0 0x2ab980 0x27ac40 0x249f00 0x2191c0 0x1e8480 0x1b7740 0x186a00 0x155cc0 0x124f80 0xf4240 0xdbba0 0xc3500 0xaae60 0x927c0 0x7a120 0x61a80>;
+				google,no-init-wlc-ta-vol;
+				google,cop-supported;
+				google,wlc_dc_limit-vbatt_min = <0x387520>;
+				interrupt-parent = <&{/fragment@11/__overlay__/max77779chrg@69}>;
+				interrupts = <0x0c 0x08>;
+				phandle = <0x68>;
+			};
+
+				google,cpm {
+					google,tcpm-power-supply = <0x00>;
+					interrupt-parent = <0x00>;
+				};
+
+/* ===== google,charger (35 lines) ===== */
+			google,charger {
+				status = "okay";
+				compatible = "google,charger";
+				#cooling-cells = <0x02>;
+				google,chg-power-supply = "gcpm";
+				google,bat-power-supply = "battery";
+				google,usb-power-supply = "usb";
+				google,tcpm-power-supply = <&{/fragment@82/__overlay__/max77759tcpc@25}>;
+				google,fv-max-uv = <0x47b760>;
+				google,wlc-thermal-mitigation = <0x10c8e0 0x7a120 0x3d090 0x1adb0>;
+				google,therm-wlc-overrides-fcc;
+				google,bd-resume-abs-temp = <0x118>;
+				google,bd-resume-soc = <0x32>;
+				google,bd-resume-time = <0x3840>;
+				google,bd-resume-temp = <0x122>;
+				google,bd-trigger-time = <0x5460>;
+				google,bd-trigger-temp = <0x15e>;
+				google,bd-trigger-voltage = <0x4127b0>;
+				google,bd-recharge-voltage = <0x40d990>;
+				google,bd-drainto-soc = <0x50>;
+				google,bd-recharge-soc = <0x4f>;
+				google,bd-temp-enable;
+				google,chg-termination-5v;
+				google,chg-taper-last-tier;
+				google,thermal-stats-lvl-map = <0x00 0x08 0x10 0x19>;
+			};
+
+			google,charger {
+				google,wlc-power-supply = "wireless";
+			};
+
+				google,charger {
+					google,tcpm-power-supply = <0x00>;
+				};
+
+/* ===== fragment@charging target (88 lines) ===== */
+	fragment@charging {
+		target-path = "/";
+
+		__overlay__ {
+
+			google,cpm {
+				status = "okay";
+				compatible = "google,cpm";
+				#cooling-cells = <0x02>;
+				google,chg-power-supplies = "main-charger", "dc-mains";
+				google,dc_limit-demand = <0x88b80>;
+				google,dc_limit-vbatt = <0x426030>;
+				google,dc_limit-vbatt_min = <0x3567e0>;
+				google,dc_limit-vbatt_max = <0x4434f0>;
+				google,dc_limit-vbatt_high = <0x41fe88>;
+				google,tcpm-power-supply = <&{/fragment@82/__overlay__/max77759tcpc@25}>;
+				google,wlc_dc-power-supply = "wireless";
+				google,pps-awake;
+				google,taper_step-count = <0x01>;
+				google,wlc-dc-fcc-ua = <0x4b87f0>;
+				google,mdis-thermal-mitigation = <0x389c30 0x367d38 0x348938 0x324ee8 0x303f90 0x2e6300 0x2c8670 0x2ae090 0x293e98 0x27a470 0x260a48 0x238d90 0x2191c0 0x1fbd00 0x1e0780 0x1c7528 0x1b0210 0x19b220 0x185678 0x16fad0 0x1608a0 0x151670 0x149d58 0x142440 0x136ca8 0x12b128>;
+				google,mdis-out-sel-online = <0x01 0x02>;
+				google,mdis-out0-limits = <0x3d0900 0x3ae620 0x38c340 0x36a060 0x347d80 0x325aa0 0x3037c0 0x2e14e0 0x2bf200 0x29cf20 0x27ac40 0x258960 0x236680 0x2143a0 0x1f20c0 0x1cfde0 0x1adb00 0x18b820 0x169540 0x147260 0x124f80 0x102ca0 0xe09c0 0xbe6e0 0x9c400 0x7a120 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x10c8e0 0x100590 0xf4240 0xe7ef0 0xdbba0 0xcf850 0xc3500 0xb71b0 0xaae60 0x9eb10 0x927c0 0x86470 0x7a120 0x6ddd0 0x61a80>;
+				google,mdis-out1-limits = <0x711d08 0x6d2568 0x692dc8 0x653628 0x613e88 0x5d46e8 0x594f48 0x5557a8 0x516008 0x4d6868 0x4970c8 0x457928 0x418188 0x3d89e8 0x399248 0x359aa8 0x31a308 0x2dab68 0x29b3c8 0x25bc28 0x21c488 0x1dcce8 0x19d548 0x15dda8 0x11e608 0xf4240 0x493e00 0x4630c0 0x432380 0x401640 0x3d0900 0x39fbc0 0x36ee80 0x33e140 0x30d400 0x2dc6c0 0x2ab980 0x27ac40 0x249f00 0x2191c0 0x1e8480 0x1b7740 0x186a00 0x155cc0 0x124f80 0xf4240 0xdbba0 0xc3500 0xaae60 0x927c0 0x7a120 0x61a80>;
+				google,no-init-wlc-ta-vol;
+				google,cop-supported;
+				google,wlc_dc_limit-vbatt_min = <0x387520>;
+				interrupt-parent = <&{/fragment@11/__overlay__/max77779chrg@69}>;
+				interrupts = <0x0c 0x08>;
+				phandle = <0x68>;
+			};
+
+			google,charger {
+				status = "okay";
+				compatible = "google,charger";
+				#cooling-cells = <0x02>;
+				google,chg-power-supply = "gcpm";
+				google,bat-power-supply = "battery";
+				google,usb-power-supply = "usb";
+				google,tcpm-power-supply = <&{/fragment@82/__overlay__/max77759tcpc@25}>;
+				google,fv-max-uv = <0x47b760>;
+				google,wlc-thermal-mitigation = <0x10c8e0 0x7a120 0x3d090 0x1adb0>;
+				google,therm-wlc-overrides-fcc;
+				google,bd-resume-abs-temp = <0x118>;
+				google,bd-resume-soc = <0x32>;
+				google,bd-resume-time = <0x3840>;
+				google,bd-resume-temp = <0x122>;
+				google,bd-trigger-time = <0x5460>;
+				google,bd-trigger-temp = <0x15e>;
+				google,bd-trigger-voltage = <0x4127b0>;
+				google,bd-recharge-voltage = <0x40d990>;
+				google,bd-drainto-soc = <0x50>;
+				google,bd-recharge-soc = <0x4f>;
+				google,bd-temp-enable;
+				google,chg-termination-5v;
+				google,chg-taper-last-tier;
+				google,thermal-stats-lvl-map = <0x00 0x08 0x10 0x19>;
+			};
+
+			google,wlc_charger {
+				#cooling-cells = <0x02>;
+			};
+
+			google,wlc_fcc_charger {
+				#cooling-cells = <0x02>;
+			};
+
+			google,mdis_charger {
+				#cooling-cells = <0x02>;
+			};
+		};
+	};
+
+		fragment@charging {
+
+			__overlay__ {
+
+				google,cpm {
+					google,tcpm-power-supply = <0x00>;
+					interrupt-parent = <0x00>;
+				};
+
+				google,charger {
+					google,tcpm-power-supply = <0x00>;
+				};
+			};
+		};
+

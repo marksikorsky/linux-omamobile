@@ -1,0 +1,24 @@
+[Unit]
+Description=Komodo USF non-wakeup worker utilization hint
+After=omamobile-sensor-proxy.service
+PartOf=omamobile-sensor-proxy.service
+ConditionPathExists=/dev/acd-com.google.usf.non_wake_up
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=komodo-sensor-power
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -IB /usr/local/libexec/komodo-sensor-power.py apply
+ExecStopPost=/usr/bin/python3 -IB /usr/local/libexec/komodo-sensor-power.py restore
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+PrivateTmp=yes
+CapabilityBoundingSet=CAP_SYS_NICE
+RestrictAddressFamilies=AF_UNIX
+TimeoutSec=10s
+
+[Install]
+WantedBy=omamobile-sensor-proxy.service

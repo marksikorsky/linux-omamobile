@@ -1,0 +1,24 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion.
+slot b successful: yes
+{"level":"1341","miss":0,"late":0}
+{"idle":false,"resume_ms":3.96,"flip_ms":68.16,"done_ms":75.18,"transfers":70,"seconds":1.1729,"flips":67,"late":0,"max_us":16608}
+{"idle_scanout":"0"}
+{"restored":"Off","mif":421000,"timeouts":0}
+Traceback (most recent call last):
+  File "/var/lib/k1214/usage/check-scanout.py", line 177, in <module>
+    if sys.argv[1:]!=["--restore"]: main()
+                                    ~~~~^^
+  File "/var/lib/k1214/usage/check-scanout.py", line 131, in main
+    return motion(owner,False)
+  File "/var/lib/k1214/usage/check-scanout.py", line 61, in motion
+    u.require(s["trigger_masked"]==int(idle) and u.read(u.MIF)=="546000"
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              and u.locked(),"not settled before overlay")
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/var/lib/k1214/cp2_core.py", line 59, in require
+    raise RuntimeError(reason)
+RuntimeError: not settled before overlay
+komodo-scanout-191049.service: Main process exited, code=exited, status=1/FAILURE
+komodo-scanout-191049.service: Failed with result 'exit-code'.
+komodo-scanout-191049.service: Consumed 1.117s CPU time over 12.686s wall clock time, 22.8M memory peak.

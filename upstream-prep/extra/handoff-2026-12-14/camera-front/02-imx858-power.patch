@@ -1,0 +1,169 @@
+diff --git a/drivers/media/i2c/imx386.c b/drivers/media/i2c/imx386.c
+--- a/drivers/media/i2c/imx386.c
++++ b/drivers/media/i2c/imx386.c
+@@ -162,7 +162,8 @@
+ 
+ 	struct clk *mclk;
+ 	struct gpio_desc *reset;
+-	u16 chip_id;	/* IMX386 (Pixel 7 Pro) or IMX712 (Pixel 9a), from the compatible */
++	u16 chip_id;
++	bool komodo_front;
+ 	struct regulator *supplies[IMX386_NUM_SUPPLIES];
+ 	u32 delays_us[3];	/* after the last supply, after MCLK, after reset */
+ 	u32 max_line_mbps;	/* receiver's line throughput, MB/s; 0: none */
+@@ -394,6 +395,11 @@
+ 		v4l2_fwnode_endpoint_free(&bus);
+ 		return dev_err_probe(s->dev, -EINVAL, "not a CSI-2 endpoint\n");
+ 	}
++	if (s->komodo_front && (bus.bus_type != V4L2_MBUS_CSI2_CPHY ||
++				bus.bus.mipi_csi2.num_data_lanes != 3)) {
++		v4l2_fwnode_endpoint_free(&bus);
++		return dev_err_probe(s->dev, -EINVAL, "front module needs three C-PHY trios\n");
++	}
+ 
+ 	/* Only modes whose link frequency the board allows are offered. */
+ 	for (i = 0; i < s->num_modes; i++) {
+@@ -460,11 +466,89 @@
+  * Power
+  */
+ 
++/*
++ * Komodo's front module uses two SLG51002 load switches. Unlike the
++ * ultrawide IMX858, it needs XCLR released before MCLK starts. Delays
++ * follow each transition in module_power_seq@0 of the board description.
++ */
++static const struct {
++	const char *name;
++	unsigned int on_us;
++	unsigned int off_us;
++} imx858_front_supplies[] = {
++	{ "vbb",       0, 2000 },
++	{ "vbuck",     0, 7000 },
++	{ "sw1",       0,    0 },
++	{ "vif",    1000,    0 },
++	{ "sw2",    3000,    0 },
++};
++
++static_assert(ARRAY_SIZE(imx858_front_supplies) == IMX386_NUM_SUPPLIES);
++
++static int imx858_front_disable(struct imx386 *s, unsigned int count)
++{
++	int err = 0;
++	int ret;
++
++	if (count == IMX386_NUM_SUPPLIES) {
++		err = gpiod_set_value_cansleep(s->reset, 1);
++		fsleep(1000);
++	}
++	while (count) {
++		count--;
++		ret = regulator_disable(s->supplies[count]);
++		if (ret && !err)
++			err = ret;
++		if (imx858_front_supplies[count].off_us)
++			fsleep(imx858_front_supplies[count].off_us);
++	}
++
++	return err;
++}
++
++static int imx858_front_power_on(struct imx386 *s)
++{
++	unsigned int i;
++	int ret;
++
++	ret = gpiod_set_value_cansleep(s->reset, 1);
++	if (ret)
++		return ret;
++
++	for (i = 0; i < IMX386_NUM_SUPPLIES; i++) {
++		ret = regulator_enable(s->supplies[i]);
++		if (ret)
++			goto unwind;
++		if (imx858_front_supplies[i].on_us)
++			fsleep(imx858_front_supplies[i].on_us);
++	}
++
++	ret = gpiod_set_value_cansleep(s->reset, 0);
++	if (ret)
++		goto unwind;
++
++	ret = clk_prepare_enable(s->mclk);
++	if (ret)
++		goto unwind;
++	fsleep(6000);
++
++	return 0;
++
++unwind:
++	if (imx858_front_disable(s, i))
++		dev_err(s->dev, "front camera power rollback failed\n");
++
++	return ret;
++}
++
+ static int imx386_power_on(struct device *dev)
+ {
+ 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
+ 	struct imx386 *s = to_imx386(sd);
+ 	int i, ret;
++
++	if (s->komodo_front)
++		return imx858_front_power_on(s);
+ 
+ 	gpiod_set_value_cansleep(s->reset, 1);
+ 
+@@ -499,6 +583,11 @@
+ 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
+ 	struct imx386 *s = to_imx386(sd);
+ 	int i;
++
++	if (s->komodo_front) {
++		clk_disable_unprepare(s->mclk);
++		return imx858_front_disable(s, IMX386_NUM_SUPPLIES);
++	}
+ 
+ 	gpiod_set_value_cansleep(s->reset, 1);
+ 	fsleep(1000);
+@@ -986,6 +1075,7 @@
+ 
+ 	s->dev = dev;
+ 	s->chip_id = (uintptr_t)device_get_match_data(dev) ?: IMX386_CHIP_ID;
++	s->komodo_front = of_device_is_compatible(dev->of_node, "google,komodo-imx858-front");
+ 	v4l2_i2c_subdev_init(&s->sd, client, &imx386_subdev_ops);
+ 	/* its own name, for libcamera's sensor helper and tuning file */
+ 	if (s->chip_id == IMX858_CHIP_ID)
+@@ -997,16 +1087,17 @@
+ 		return PTR_ERR(s->regmap);
+ 
+ 	for (i = 0; i < IMX386_NUM_SUPPLIES; i++) {
+-		const char *name = imx386_supply_names[i];
+-
+-		/* vbb and vbuck are optional; the module's own are not */
+-		if (i < 2)
++		const char *name = s->komodo_front ? imx858_front_supplies[i].name :
++						     imx386_supply_names[i];
++
++		/* Reject dummy supplies on the front module. */
++		if (s->komodo_front || i < 2)
+ 			s->supplies[i] = devm_regulator_get_optional(dev, name);
+ 		else
+ 			s->supplies[i] = devm_regulator_get(dev, name);
+ 		if (IS_ERR(s->supplies[i])) {
+ 			ret = PTR_ERR(s->supplies[i]);
+-			if (i < 2 && ret == -ENODEV) {
++			if (!s->komodo_front && i < 2 && ret == -ENODEV) {
+ 				s->supplies[i] = NULL;
+ 				continue;
+ 			}
+@@ -1115,8 +1206,9 @@
+ 	{ .compatible = "sony,imx386", .data = (void *)IMX386_CHIP_ID },
+ 	/* Pixel 9a ultrawide: same CCS-style register map, own init and modes in its data file */
+ 	{ .compatible = "sony,imx712", .data = (void *)IMX712_CHIP_ID },
+-	/* Pixel 9 Pro XL ultrawide, front and telephoto: three C-PHY trios */
++	/* Pixel 9 Pro XL IMX858 modules use three C-PHY trios. */
+ 	{ .compatible = "sony,imx858", .data = (void *)IMX858_CHIP_ID },
++	{ .compatible = "google,komodo-imx858-front", .data = (void *)IMX858_CHIP_ID },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, imx386_of_match);

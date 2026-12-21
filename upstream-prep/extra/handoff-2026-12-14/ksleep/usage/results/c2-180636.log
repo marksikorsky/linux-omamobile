@@ -1,0 +1,2 @@
+RuntimeError: CPU6 entry rejected or counters reset
+komodo-idlecheck-180636.service: Failed with result 'exit-code'.

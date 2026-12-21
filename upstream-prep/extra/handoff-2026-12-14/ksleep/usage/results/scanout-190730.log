@@ -1,0 +1,13 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py.
+slot b successful: yes
+{"level":"1341","miss":0,"late":0}
+{"idle":false,"ticks":59490,"seconds":15.0184,"mA":543.98,"transfers":60.13,"flips":0,"masked":0}
+{"idle":true,"ticks":46356,"seconds":15.0178,"mA":423.9,"transfers":0.93,"flips":2,"masked":1}
+{"idle":true,"ticks":49710,"seconds":15.0177,"mA":454.57,"transfers":0.0,"flips":0,"masked":1}
+{"idle":false,"ticks":53637,"seconds":15.0179,"mA":490.48,"transfers":60.06,"flips":0,"masked":0}
+{"complete":true}
+{"idle_scanout":"0"}
+{"restored":"Off","mif":421000,"timeouts":0}
+komodo-scanout-190730.service: Deactivated successfully.
+komodo-scanout-190730.service: Consumed 2.504s CPU time over 1min 26.057s wall clock time, 22.1M memory peak.

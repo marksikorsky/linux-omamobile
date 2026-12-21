@@ -1,0 +1,13 @@
+[Unit]
+Description=Komodo one-boot 60 Hz display experiment
+ConditionPathExists=/var/lib/k1214/usage/panel-once
+After=plymouth-quit.service omamobile-komodo-gpu.service omamobile-komodo-idle-power.service
+Before=sddm.service komodo-mif.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /var/lib/k1214/usage/panel-lab.sh
+TimeoutStartSec=15s
+
+[Install]
+WantedBy=sddm.service

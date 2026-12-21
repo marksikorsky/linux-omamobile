@@ -1,0 +1,53 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Pixel 9 Pro XL: USB data after the cable is plugged in again.
+#
+# The USB-C port controller (a MAX77779 TCPC at 0x25 on the charger's I2C
+# bus; vendor 0x0456, product 0x7779) routes D+/D- to the SoC only while
+# its USB switch register (0x93, TCPC_VENDOR_USBSW_CTRL) reads 0x09. The
+# bootloader sets it; a detach clears it to 0 and nothing in this kernel
+# sets it again (no TCPC driver is bound yet). So after a re-plug the
+# Mac sees no USB device until a reboot. Measured 2026-12-21: register
+# 0x00 after the re-plug, dwc3 link in Suspend; writing 0x09 brought the
+# gadget back to "configured" at once.
+#
+# This writes 0x09 whenever external power comes back and the register
+# reads otherwise. It steps aside when a kernel driver owns 0x25.
+set -u
+say() { echo "omamobile-komodo-usb-data: $*"; }
+reg=0x93 on=0x09 addr=0x25
+online=''
+for d in /sys/bus/i2c/devices/*-0069; do
+  [[ $(<"$d/name") == max77779-charger ]] || continue
+  bus=${d##*/}; bus=${bus%-*}
+  online=/sys/class/power_supply/max77779-charger/online
+done
+[[ -n $online && -r $online ]] || { say "no max77779 charger; nothing to do"; exit 0; }
+client=/sys/bus/i2c/devices/$bus-00${addr#0x}
+
+fix() {
+  [[ -e $client/driver ]] && return 0
+  local v
+  v=$(i2cget -f -y "$bus" "$addr" "$reg" 2>/dev/null) || { say "cannot read the TCPC on i2c-$bus"; return 1; }
+  [[ $v == "$on" ]] && return 0
+  i2cset -f -y "$bus" "$addr" "$reg" "$on" && say "USB data switch was $v, set $on (i2c-$bus)"
+}
+
+# A wait that forks nothing: a read with a timeout on a FIFO nobody writes.
+fifo=$(mktemp -u /run/komodo-usb-data.XXXXXX) && mkfifo -m 600 "$fifo" && exec 3<> "$fifo" && rm -f "$fifo" \
+  || { say "cannot make the wait FIFO"; exit 1; }
+
+last=0
+while :; do
+  now=$(<"$online")
+  if [[ $now == 1 && $last != 1 ]]; then
+    # The TCPC finishes its own attach (and BC1.2 detection) first;
+    # check again a little later in case detection clears it once more.
+    read -r -t 1 -u 3 || :
+    fix
+    read -r -t 3 -u 3 || :
+    fix
+  fi
+  last=$now
+  read -r -t 1 -u 3 || :
+done

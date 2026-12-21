@@ -1,0 +1,4 @@
+14:21:34 ('On', '1341') ('On', '1341') Discharging 702.8mA fps60.3 flips0.0 tirq0 cpu0 busy1.8% avg833MHz atmax0.0% cpu4 busy1.2% avg361MHz atmax0.0% cpu7 busy1.4% avg1697MHz atmax49.8%
+14:21:40 ('On', '1341') ('On', '1341') Discharging 743.4mA fps60.2 flips7.3 tirq27 cpu0 busy3.1% avg905MHz atmax5.7% cpu4 busy3.1% avg406MHz atmax1.0% cpu7 busy3.3% avg1703MHz atmax50.0%
+14:21:46 ('On', '1341') ('On', '1341') Discharging 610.2mA fps60.2 flips0.0 tirq0 cpu0 busy1.5% avg829MHz atmax0.3% cpu4 busy1.1% avg367MHz atmax0.0% cpu7 busy1.6% avg1631MHz atmax46.7%
+14:21:52 ('On', '1341') ('On', '1341') Discharging 602.0mA fps60.2 flips0.0 tirq0 cpu0 busy2.4% avg842MHz atmax0.0% cpu4 busy1.2% avg372MHz atmax0.0% cpu7 busy1.9% avg1621MHz atmax46.0%

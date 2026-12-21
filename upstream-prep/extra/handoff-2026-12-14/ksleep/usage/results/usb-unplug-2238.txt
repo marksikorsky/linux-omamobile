@@ -1,0 +1,7 @@
+Before configured
+Disconnected not attached
+Restored not attached
+high-speed
+g1
+0
+down

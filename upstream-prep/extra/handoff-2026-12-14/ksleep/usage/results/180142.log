@@ -1,0 +1,7 @@
+{"initial":"Off","level":"1341","miss":0,"locked":true,"rates":[2028000,845000,845000,2028000]}
+{"ready":"buffer","gpu":"G715"}
+{"phase":"read","wall":22.00009,"renders":1,"p50":8.788,"p95":8.788,"p99":8.788,"late":0,"gaps25":0,"skipped":0,"cycle":0,"mif":2028000,"seconds":22.0174,"ticks":82747,"mA":516.12,"watts":1.94,"scan":60.23,"flips":2,"late_flips":0,"temp":332,"cpu_pct":2.05,"gpu_ms":159,"cp_lock_ms":2960}
+{"phase":"read","wall":22.0001,"renders":1,"p50":11.002,"p95":11.002,"p99":11.002,"late":0,"gaps25":0,"skipped":0,"cycle":1,"mif":845000,"seconds":22.00713,"ticks":66385,"mA":414.26,"watts":1.558,"scan":60.25,"flips":0,"late_flips":0,"temp":333,"cpu_pct":2.23,"gpu_ms":67,"cp_lock_ms":2693}
+{"restored":"On","mif":2028000,"timeouts":0}
+RuntimeError: interrupted or physical input
+komodo-usage-180142.service: Failed with result 'exit-code'.

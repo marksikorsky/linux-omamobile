@@ -1,0 +1,51 @@
+Tue Dec 15 22:22:45 -03 2026
+ 22:22:45 up 2 min,  2 users,  load average: 0.25, 0.17, 0.07
+androidboot.slot_suffix = "_b"
+slot b successful: yes
+frame completions 6 -> 22
+Driver ready, awaiting desktop confirmation
+komodo-panel-bind.service: Deactivated successfully.
+Finished Komodo 60 Hz display handoff before desktop startup.
+Starting Komodo display idle after desktop and memory policy are ready...
+androidboot.slot_suffix = "_b"
+slot b successful: yes
+/sys/kernel/notes: OK
+komodo-panel-auto.service: Main process exited, code=killed, status=15/TERM
+komodo-panel-auto.service: Failed with result 'signal'.
+Stopped Komodo display idle after desktop and memory policy are ready.
+Starting Komodo display idle after desktop and memory policy are ready...
+androidboot.slot_suffix = "_b"
+slot b successful: yes
+/sys/kernel/notes: OK
+Static frame pause active, authorized next boot
+Finished Komodo display idle after desktop and memory policy are ready.
+active
+active
+active
+active
+active
+../../../../bus/platform/drivers/gs-decon-lab
+1
+frame_done 1318
+flips 157
+flip_timeouts 0
+refresh_hz 60
+trigger_masked 1
+flips_late 0
+next-boot-armed
+Charging
+16
+334
+421000
+ONLINE
+Power save: on
+Tue Dec 15 22:22:45 -03 2026
+enabled
+enabled
+enabled
+wlp1s0 600 
+rmnet0 700 
+usb0 2048 
+Off
+1341
+phone_idle_ok

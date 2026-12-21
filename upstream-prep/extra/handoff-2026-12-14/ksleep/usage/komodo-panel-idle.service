@@ -1,0 +1,15 @@
+[Unit]
+Description=Komodo pause repeated display transfers while reading
+BindsTo=komodo-mif.service
+After=komodo-mif.service
+ConditionPathExists=/sys/module/komodo_scan/parameters/screen_off
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=komodo-panel-idle
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/bash /var/lib/k1214/usage/panel-use.sh start
+ExecStopPost=/usr/bin/bash /var/lib/k1214/usage/panel-use.sh stop
+TimeoutStartSec=12
+TimeoutStopSec=5

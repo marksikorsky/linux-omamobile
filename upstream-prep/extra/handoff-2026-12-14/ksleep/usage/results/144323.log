@@ -1,0 +1,9 @@
+{"initial":"Off","level":"1341","miss":1,"locked":true,"rates":[2028000,2028000,2028000,2028000]}
+{"ready":"buffer","gpu":"G715"}
+{"phase":"open","wall":14.00012,"renders":840,"p50":11.95,"p95":13.995,"p99":16.369,"late":10,"gaps25":0,"skipped":0,"cycle":0,"mif":2028000,"seconds":14.00673,"ticks":75770,"mA":742.89,"watts":2.923,"scan":60.26,"flips":0,"late_flips":0,"temp":380,"cpu_pct":11.08,"gpu_ms":13997,"cp_lock_ms":1746,"sensor_min":1024,"sensor_wakes":350,"trans7":792,"max7_pct":36.64}
+{"phase":"open","wall":14.00009,"renders":840,"p50":12.388,"p95":14.188,"p99":16.098,"late":4,"gaps25":0,"skipped":0,"cycle":1,"mif":2028000,"seconds":14.0052,"ticks":71349,"mA":699.62,"watts":2.752,"scan":60.26,"flips":0,"late_flips":0,"temp":381,"cpu_pct":11.47,"gpu_ms":14006,"cp_lock_ms":1902,"sensor_min":128,"sensor_wakes":350,"trans7":236,"max7_pct":9.64}
+{"phase":"open","wall":14.00011,"renders":840,"p50":12.205,"p95":13.198,"p99":13.47,"late":6,"gaps25":0,"skipped":0,"cycle":2,"mif":2028000,"seconds":14.00748,"ticks":67792,"mA":664.63,"watts":2.614,"scan":60.25,"flips":1,"late_flips":0,"temp":381,"cpu_pct":11.87,"gpu_ms":14003,"cp_lock_ms":1801,"sensor_min":128,"sensor_wakes":350,"trans7":354,"max7_pct":13.27}
+{"phase":"open","wall":14.00011,"renders":840,"p50":12.187,"p95":14.682,"p99":17.249,"late":17,"gaps25":0,"skipped":0,"cycle":3,"mif":2028000,"seconds":14.00452,"ticks":65924,"mA":646.45,"watts":2.542,"scan":60.27,"flips":0,"late_flips":0,"temp":382,"cpu_pct":10.63,"gpu_ms":13998,"cp_lock_ms":1764,"sensor_min":1024,"sensor_wakes":350,"trans7":833,"max7_pct":29.41}
+{"completed":4}
+{"sensor_restored":1024}
+{"restored":"Off","mif":421000,"timeouts":1}

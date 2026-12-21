@@ -1,0 +1,670 @@
+test_cancel (__main__.Blank.test_cancel) ... 
+  test_cancel (__main__.Blank.test_cancel) (fault='term-amps') ... FAIL
+  test_cancel (__main__.Blank.test_cancel) (fault='term-driver') ... FAIL
+  test_cancel (__main__.Blank.test_cancel) (fault='term-panel') ... FAIL
+  test_cancel (__main__.Blank.test_cancel) (fault='term-alarm') ... FAIL
+  test_cancel (__main__.Blank.test_cancel) (fault='term-sync') ... FAIL
+  test_cancel (__main__.Blank.test_cancel) (fault='term-parent') ... FAIL
+test_cancel (__main__.Blank.test_cancel) ... FAIL
+test_final_checks (__main__.Blank.test_final_checks) ... 
+  test_final_checks (__main__.Blank.test_final_checks) (fault='late-screen') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='late-cp') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='late-alarm') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='late-camera') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='late-power') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-screen') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-frame') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-audio') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-alarm') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-cp') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-key') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-pm') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-wlan') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='last-wake') ... FAIL
+  test_final_checks (__main__.Blank.test_final_checks) (fault='wake-refused') ... FAIL
+test_no_repeat (__main__.Blank.test_no_repeat) ... 
+  test_no_repeat (__main__.Blank.test_no_repeat) (fault='framejump') ... FAIL
+  test_no_repeat (__main__.Blank.test_no_repeat) (fault='unmask') ... FAIL
+  test_no_repeat (__main__.Blank.test_no_repeat) (fault='badkey') ... FAIL
+  test_no_repeat (__main__.Blank.test_no_repeat) (fault='low') ... FAIL
+  test_no_repeat (__main__.Blank.test_no_repeat) (fault='no-modem') ... FAIL
+  test_no_repeat (__main__.Blank.test_no_repeat) (fault='lock') ... FAIL
+test_profiles (__main__.Blank.test_profiles) ... FAIL
+test_refusals (__main__.Blank.test_refusals) ... 
+  test_refusals (__main__.Blank.test_refusals) (fault='fail-driver') ... FAIL
+  test_refusals (__main__.Blank.test_refusals) (fault='existing-alarm') ... FAIL
+  test_refusals (__main__.Blank.test_refusals) (fault='connected-bt') ... FAIL
+  test_refusals (__main__.Blank.test_refusals) (fault='missing-audio') ... FAIL
+  test_refusals (__main__.Blank.test_refusals) (fault='mixer-read') ... FAIL
+  test_refusals (__main__.Blank.test_refusals) (fault='aoc-fail') ... FAIL
+test_rollback (__main__.Blank.test_rollback) ... 
+  test_rollback (__main__.Blank.test_rollback) (fault='cp-lost') ... FAIL
+  test_rollback (__main__.Blank.test_rollback) (fault='fail-suspend') ... FAIL
+  test_rollback (__main__.Blank.test_rollback) (fault='fail-unload') ... FAIL
+test_rollback (__main__.Blank.test_rollback) ... FAIL
+test_success (__main__.Blank.test_success) ... FAIL
+
+======================================================================
+FAIL: test_cancel (__main__.Blank.test_cancel) (fault='term-amps')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 203, in test_cancel
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('komodo_amps', (130, '', ['modprobe-drm_display_helper', 'load-komodo_amps']))
+
+======================================================================
+FAIL: test_cancel (__main__.Blank.test_cancel) (fault='term-driver')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 203, in test_cancel
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('zuma_sleep', (130, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_cancel (__main__.Blank.test_cancel) (fault='term-panel')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 203, in test_cancel
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 156, in check_case
+    self.assertEqual(b.read(key), val, (key, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'off' != 'on'
+- off
++ on
+ : ('/panel', (1, "mkdir: cannot create directory '/tmp/tmpsif5kytf/sys/module/km4_check': File exists\n", ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'mix-on', 'load-km4_check', 'bt-unblock', 'mode-s2idle', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_cancel (__main__.Blank.test_cancel) (fault='term-alarm')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 203, in test_cancel
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 161, in check_case
+    self.assertEqual(b.read(RTC), alarm, debug)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '1030' != ''
+- 1030
+ : (130, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_cancel (__main__.Blank.test_cancel) (fault='term-sync')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 203, in test_cancel
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (130, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_cancel (__main__.Blank.test_cancel) (fault='term-parent')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 203, in test_cancel
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (130, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_cancel (__main__.Blank.test_cancel)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 204, in test_cancel
+    self.check_case("term-meter", profile="offline", meter=True)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('komodo_meter', (130, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'mode-deep', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'load-komodo_meter', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'bt-unblock', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='late-screen')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, 'changed-before-suspend\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='late-cp')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, 'changed-before-suspend\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='late-alarm')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, 'alarm-changed\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='late-camera')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, 'camera-started\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='late-power')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, 'changed-before-suspend\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-screen')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-frame')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-audio')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-alarm')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-cp')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (1, 'modem-after\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-key')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-pm')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-wlan')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='last-wake')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_final_checks (__main__.Blank.test_final_checks) (fault='wake-refused')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 217, in test_final_checks
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_no_repeat (__main__.Blank.test_no_repeat) (fault='framejump')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 189, in test_no_repeat
+    self.check_case(fault, result="cancel")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_no_repeat (__main__.Blank.test_no_repeat) (fault='unmask')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 189, in test_no_repeat
+    self.check_case(fault, result="cancel")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 146, in check_case
+    self.assertFalse(any(s.startswith("load-") for s in b.events), debug)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : (1, 'display\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_no_repeat (__main__.Blank.test_no_repeat) (fault='badkey')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 189, in test_no_repeat
+    self.check_case(fault, result="cancel")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_no_repeat (__main__.Blank.test_no_repeat) (fault='low')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 189, in test_no_repeat
+    self.check_case(fault, result="cancel")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 146, in check_case
+    self.assertFalse(any(s.startswith("load-") for s in b.events), debug)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : (1, 'battery\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_no_repeat (__main__.Blank.test_no_repeat) (fault='no-modem')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 189, in test_no_repeat
+    self.check_case(fault, result="cancel")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 146, in check_case
+    self.assertFalse(any(s.startswith("load-") for s in b.events), debug)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : (1, 'modem\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_no_repeat (__main__.Blank.test_no_repeat) (fault='lock')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 189, in test_no_repeat
+    self.check_case(fault, result="cancel")
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 146, in check_case
+    self.assertFalse(any(s.startswith("load-") for s in b.events), debug)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : (75, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_profiles (__main__.Blank.test_profiles)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 179, in test_profiles
+    self.check_case("keep-helper", result=0, slept=True, initial=1)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 143, in check_case
+    self.assertIn("accept-41", b.events, debug)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'accept-41' not found in ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_refusals (__main__.Blank.test_refusals) (fault='fail-driver')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 195, in test_refusals
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_refusals (__main__.Blank.test_refusals) (fault='existing-alarm')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 195, in test_refusals
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, 'busy\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_refusals (__main__.Blank.test_refusals) (fault='connected-bt')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 195, in test_refusals
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, 'bluetooth-in-use\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_refusals (__main__.Blank.test_refusals) (fault='missing-audio')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 195, in test_refusals
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, 'grep: /tmp/tmptvozz0vy/proc/asound/card0/pcm*/sub*/status: No such file or directory\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_refusals (__main__.Blank.test_refusals) (fault='mixer-read')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 195, in test_refusals
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 136, in check_case
+    self.assertEqual([s for s in b.events if s.startswith("state-")],
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                     [expected] if slept else [], debug)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['state-freeze'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state-freeze'
+
+- ['state-freeze']
++ [] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_refusals (__main__.Blank.test_refusals) (fault='aoc-fail')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 195, in test_refusals
+    self.check_case(fault)
+    ~~~~~~~~~~~~~~~^^^^^^^
+  File "/lab/tests/test_blank.py", line 167, in check_case
+    self.assertEqual(b.path("/sys/module/" + module).exists(), expected, (module, debug))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True != False : ('drm_display_helper', (1, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps']))
+
+======================================================================
+FAIL: test_rollback (__main__.Blank.test_rollback) (fault='cp-lost')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 209, in test_rollback
+    self.check_case(fault, slept=True)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 143, in check_case
+    self.assertIn("accept-41", b.events, debug)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'accept-41' not found in ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'] : (1, 'modem-after\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_rollback (__main__.Blank.test_rollback) (fault='fail-suspend')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 209, in test_rollback
+    self.check_case(fault, slept=True)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 143, in check_case
+    self.assertIn("accept-41", b.events, debug)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'accept-41' not found in ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'] : (1, 'suspend\n', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_rollback (__main__.Blank.test_rollback) (fault='fail-unload')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 209, in test_rollback
+    self.check_case(fault, slept=True)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 143, in check_case
+    self.assertIn("accept-41", b.events, debug)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'accept-41' not found in ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'] : (1, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_rollback (__main__.Blank.test_rollback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 210, in test_rollback
+    self.check_case("mif-down", profile="offline", dry=True, slept=True)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 139, in check_case
+    self.assertNotEqual(run.returncode, 0, debug)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 == 0 : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'mode-deep', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'mode-core', 'state-mem', 'mode-none', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'bt-unblock', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+======================================================================
+FAIL: test_success (__main__.Blank.test_success)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/lab/tests/test_blank.py", line 176, in test_success
+    self.check_case(result=0, slept=True)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/lab/tests/test_blank.py", line 143, in check_case
+    self.assertIn("accept-41", b.events, debug)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'accept-41' not found in ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'] : (0, '', ['modprobe-drm_display_helper', 'load-komodo_amps', 'load-zuma_sleep', 'modprobe-drm_display_helper', 'bt-block', 'mix-off', 'load-km4_check', 'panel-off', 'unload-km4_check', 'wifi-off', 'aoc-enter', 'alarm-set', 'state-freeze', 'aoc-exit', 'mix-on', 'load-km4_check', 'panel-on', 'unload-km4_check', 'bt-unblock', 'alarm-clear', 'mode-s2idle', 'wifi-on', 'unload-zuma_sleep', 'final-deadman-0', 'unload-komodo_amps'])
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.545s
+
+FAILED (failures=40)

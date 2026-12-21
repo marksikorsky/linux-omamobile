@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[Unit]
+Description=Komodo managed sleep after the locked display goes off
+After=komodo-panel-auto.service omamobile-sitd.service NetworkManager.service
+BindsTo=komodo-panel-auto.service
+ConditionPathExists=/sys/module/komodo_scan/parameters/screen_off
+ConditionPathExists=!/var/lib/komodo-standby/pending
+
+[Service]
+Type=exec
+WorkingDirectory=/var/lib/k1214
+StateDirectory=komodo-standby
+StateDirectoryMode=0700
+RuntimeDirectory=komodo-standby
+RuntimeDirectoryMode=0700
+UMask=0077
+KillMode=mixed
+TimeoutStopSec=120s
+Restart=no
+ExecStart=/usr/bin/python3 -IBu /var/lib/k1214/standby/standby.py watch
+ExecStopPost=/usr/bin/python3 -IBu /var/lib/k1214/standby/standby.py restore
+
+[Install]
+WantedBy=multi-user.target

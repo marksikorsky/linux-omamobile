@@ -1,0 +1,3 @@
+{"cores":"7","ticks":20424,"seconds":8.147327152999424,"blocked":1,"mA":344.26,"usage":[0,0,0,0,0,0,0,0],"time":[0,0,0,0,0,0,0,0],"rejected":[0,0,0,0,0,0,0,0]}
+RuntimeError: no entries
+komodo-idlecheck-180619.service: Failed with result 'exit-code'.

@@ -1,0 +1,8 @@
+{"initial":"Off","level":"1341","miss":0,"locked":true,"rates":[546000,546000,546000,546000]}
+{"ready":"buffer","gpu":"G715"}
+{"phase":"read","wall":17.00018,"renders":1,"p50":14.326,"p95":14.326,"p99":14.326,"late":0,"gaps25":0,"skipped":0,"first_ms":14.404,"cycle":0,"mif":546000,"seconds":17.00866,"ticks":57662,"mA":465.57,"watts":1.742,"scan":60.32,"flips":0,"late_flips":0,"temp":341,"cpu_pct":2.88,"gpu_ms":72,"cp_lock_ms":2403,"usb":"active","raw":["14 1065 5c=14716120 5d=89418 5e=26999 2e=24352484 23=10500720 25=1000008 26=9764448 2a=881472 30=11199396 32=20858400 33=1134408 35=980364","15 1065 5c=3228291 5d=8542927 5e=0 0e=3724568 0d=367400 0f=4465344 10=48578768 22=26880672 23=36073796 35=12279708 38=37504224 36=1408392"],"meters":"external"}
+{"usb_restored":true}
+{"restored":"Off","mif":421000,"timeouts":0}
+{"meter_released":true}
+RuntimeError: USB not in expected state
+komodo-usage-182519.service: Failed with result 'exit-code'.

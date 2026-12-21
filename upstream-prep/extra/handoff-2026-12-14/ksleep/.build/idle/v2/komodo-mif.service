@@ -1,0 +1,22 @@
+[Unit]
+Description=Komodo idle display memory rate
+After=omamobile-komodo-idle-power.service display-manager.service
+Requires=omamobile-komodo-idle-power.service
+ConditionPathExists=/sys/module/clk_acpm/parameters/mif_khz
+ConditionPathExists=/sys/bus/platform/devices/1f000000.gpu
+
+[Service]
+Type=exec
+RuntimeDirectory=komodo-mif
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -IBu /usr/local/libexec/komodo-mif/adaptive_service.py
+ExecStopPost=/usr/bin/python3 -IB /usr/local/libexec/komodo-mif/adaptive_service.py --stop
+TimeoutStopSec=10
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=CAP_SYS_MODULE
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

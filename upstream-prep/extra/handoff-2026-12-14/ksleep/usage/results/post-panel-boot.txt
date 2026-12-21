@@ -1,0 +1,51 @@
+Tue Dec 15 19:09:07 -03 2026
+slot b successful: yes
+androidboot.slot_suffix = "_b"
+active
+active
+active
+active
+active
+MainPID=3043
+NRestarts=0
+sensor uclamp.min 128
+display Off level 1341 memory 421000
+timeouts 0 late flips 0 Hz 60
+modem screen False
+Wi-Fi is primary, power save on
+0-000f idle [0, 0]
+3-000c idle [0, 0]
+5f5000f6ceb1473d7b981e2d097c9bc9c09ea192982cca4cdeb11b198a981018  ../cp2_core.py
+module in memory
+ e2 7d be 94 47 d9 c1 cf 15 0d 99 97 33 71 88 60
+ c2 b1 59 7b
+fa0b40d1155fa93f370c7fc008303308be160c3fe103f8c3582fbf3e14392ae4  -
+state: cp -, phy 1/0, link 0, atu 0
+faults: 0x0, ctrl irq off
+ONLINE
+[s2idle] deep
+[none] core processors platform devices freezer
+Discharging
+33
+355
+bluetooth unblocked unblocked
+wlan      unblocked unblocked
+schedutil
+2687000
+enabled
+active
+150000000
+723000000
+simple_ondemand
+324000
+357000
+700000
+on
+/sys/module/komodo_mif/parameters/errors:0
+/sys/module/komodo_mif/parameters/light_enters:1
+/sys/module/komodo_mif/parameters/enters:2
+/sys/module/komodo_mif/parameters/bursts:0
+/sys/module/komodo_mif/parameters/lease:0
+/sys/module/komodo_mif/parameters/listening:Y
+c0651a4ef38b2334fce655493df74fdaa520285195ae06a6f64ad665f70bc7bc  /usr/local/libexec/komodo-mif/komodo_mif.ko
+Tue Dec 15 19:09:08 -03 2026

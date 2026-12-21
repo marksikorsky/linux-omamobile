@@ -1,0 +1,11 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/standby/standby.py core...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/standby/standby.py core.
+Start core 1
+unblock set for type bluetooth
+CP2 core test passed. CP online. No firmware sleep.
+Verified frame_count, frame_done, TE 60 60 60 blank=ok
+Mobile route restored
+Restored Wi-Fi, default route and power settings
+Passed core 1
+komodo-standby-core-223853.service: Deactivated successfully.
+komodo-standby-core-223853.service: Consumed 2.800s CPU time over 20.460s wall clock time, 27.4M memory peak.

@@ -1,0 +1,46 @@
+--- vkb/base.rt.dts	2026-12-21 00:58:50
++++ vkb/tcpc.rt.dts	2026-12-21 00:58:51
+@@ -1665,14 +1665,15 @@
+ 				pinctrl-0 = <0x3d>;
+ 				phandle = <0xc4>;
+ 
+-				tcpc@25 {
+-					compatible = "maxim,max77759-tcpci", "maxim,max33359";
++				komodo_tcpc: tcpc@25 {
++					compatible = "maxim,max77779-tcpc";
+ 					reg = <0x25>;
+ 					interrupt-parent = <0x3e>;
+ 					interrupts = <0x03 0x08>;
+ 					pinctrl-names = "default";
+ 					pinctrl-0 = <0x3f>;
+-					status = "disabled";
++					status = "okay";
++					phandle = <0x122>;
+ 
+ 					connector {
+ 						compatible = "usb-c-connector";
+@@ -1680,6 +1681,9 @@
+ 						data-role = "dual";
+ 						power-role = "sink";
+ 						try-power-role = "sink";
++						self-powered;
++						op-sink-microwatt = <0x27ac40>;
++						sink-pdos = <0x401912c>;
+ 					};
+ 				};
+ 
+@@ -1694,6 +1698,7 @@
+ 
+ 				komodo_charger: charger@69 {
+ 					monitored-battery = <0x121>;
++					power-supplies = <0x122>;
+ 					compatible = "maxim,max77779-charger";
+ 					reg = <0x69>;
+ 					phandle = <0x40>;
+@@ -4800,5 +4805,6 @@
+ 		cam_1v35 = "/regulator-cam-1v35";
+ 		cam_main_vdig = "/regulator-cam-main-vdig";
+ 		cam_main_ois_vm = "/regulator-cam-main-ois-vm";
++		komodo_tcpc = "/soc/usi@108d00c0/i2c@108d0000/tcpc@25";
+ 	};
+ };

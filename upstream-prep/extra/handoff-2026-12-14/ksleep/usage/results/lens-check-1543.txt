@@ -1,0 +1,14 @@
+Tue Dec 15 15:43:39 -03 2026
+AK7375 e27dbe9447d9c1cf150d999733718860c2b1597b
+0-000f idle VDD/VIO [0, 0]
+3-000c idle VDD/VIO [0, 0]
+camera 1
+frame reports 3
+gs201-csis 1c040000.csis: stopped: FS 4 FE 4 link errors 0 (last 0x00000000), WDMA done 3 errors 0 (last 0x00000000), dropped 2, missed frame end
+0-000f idle VDD/VIO [0, 0]
+3-000c idle VDD/VIO [0, 0]
+camera 2
+frame reports 3
+gs201-csis 1c050000.csis: stopped: FS 5 FE 5 link errors 0 (last 0x00000000), WDMA done 3 errors 0 (last 0x00000000), dropped 3, missed frame end
+0-000f idle VDD/VIO [0, 0]
+3-000c idle VDD/VIO [0, 0]

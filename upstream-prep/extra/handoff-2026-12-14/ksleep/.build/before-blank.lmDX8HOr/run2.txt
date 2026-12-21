@@ -1,0 +1,12 @@
+test_cancel (__main__.Blank.test_cancel) ... ok
+test_final_checks (__main__.Blank.test_final_checks) ... ok
+test_no_repeat (__main__.Blank.test_no_repeat) ... ok
+test_profiles (__main__.Blank.test_profiles) ... ok
+test_refusals (__main__.Blank.test_refusals) ... ok
+test_rollback (__main__.Blank.test_rollback) ... ok
+test_success (__main__.Blank.test_success) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.526s
+
+OK

@@ -1,0 +1,109 @@
+[
+  {
+    "exit_seen": true,
+    "eint3_einval": 6,
+    "response_timeouts": {},
+    "rx_front_stalls": 0,
+    "tx_full": 0,
+    "irq_read_errors": 0,
+    "mask_errors": [],
+    "first_ms": {},
+    "pmic": [],
+    "duration_ms": 17576
+  },
+  {
+    "exit_seen": true,
+    "eint3_einval": 6,
+    "response_timeouts": {},
+    "rx_front_stalls": 0,
+    "tx_full": 0,
+    "irq_read_errors": 0,
+    "mask_errors": [],
+    "first_ms": {},
+    "pmic": [],
+    "duration_ms": 7257
+  },
+  {
+    "exit_seen": true,
+    "eint3_einval": 6,
+    "response_timeouts": {},
+    "rx_front_stalls": 0,
+    "tx_full": 0,
+    "irq_read_errors": 0,
+    "mask_errors": [],
+    "first_ms": {},
+    "pmic": [],
+    "duration_ms": 19780
+  },
+  {
+    "exit_seen": true,
+    "eint3_einval": 6,
+    "response_timeouts": {},
+    "rx_front_stalls": 0,
+    "tx_full": 0,
+    "irq_read_errors": 0,
+    "mask_errors": [],
+    "first_ms": {},
+    "pmic": [],
+    "duration_ms": 17251
+  },
+  {
+    "exit_seen": false,
+    "eint3_einval": 6,
+    "response_timeouts": {
+      "pmic": 4,
+      "dvfs": 14,
+      "thermal": 6
+    },
+    "rx_front_stalls": 66,
+    "tx_full": 0,
+    "irq_read_errors": 25,
+    "mask_errors": [
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "first_ms": {
+      "pmic": 25334,
+      "rx_front": 26134,
+      "dvfs": 32735,
+      "thermal": 33337
+    },
+    "pmic": [
+      {
+        "delta_us": 0,
+        "seq": 47,
+        "occupied": 1,
+        "own_bit": true,
+        "next_error": "mask_5",
+        "gap_us": 52
+      },
+      {
+        "delta_us": 100121,
+        "seq": 48,
+        "occupied": 2,
+        "own_bit": true,
+        "next_error": "irq_read",
+        "gap_us": 33
+      },
+      {
+        "delta_us": 200187,
+        "seq": 49,
+        "occupied": 3,
+        "own_bit": true,
+        "next_error": "mask_6",
+        "gap_us": 23
+      },
+      {
+        "delta_us": 300243,
+        "seq": 50,
+        "occupied": 4,
+        "own_bit": true,
+        "next_error": "irq_read",
+        "gap_us": 73
+      }
+    ]
+  }
+]

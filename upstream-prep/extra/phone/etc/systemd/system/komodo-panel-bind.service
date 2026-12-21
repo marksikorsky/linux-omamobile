@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[Unit]
+Description=Komodo 60 Hz display handoff before desktop startup
+ConditionPathExists=/var/lib/komodo-panel/panel-once
+ConditionPathExists=/sys/bus/platform/devices/19470000.display-controller/stats
+After=plymouth-quit.service omamobile-komodo-gpu.service omamobile-komodo-idle-power.service
+Before=sddm.service komodo-mif.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /usr/local/libexec/komodo-panel/panel-bind.sh
+TimeoutStartSec=16s
+
+[Install]
+WantedBy=sddm.service

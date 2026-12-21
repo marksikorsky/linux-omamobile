@@ -1,0 +1,172 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+
+	fragment@0 {
+		target-path = "/cpus";
+
+		__overlay__ {
+
+			idle-states {
+				entry-method = "psci";
+
+				cpu-a520-sleep {
+					compatible = "arm,idle-state";
+					arm,psci-suspend-param = <0x10000>;
+					local-timer-stop;
+					entry-latency-us = <0x46>;
+					exit-latency-us = <0xa0>;
+					min-residency-us = <0x7d0>;
+					idle-state-name = "C2";
+					phandle = <0x01>;
+				};
+
+				cpu-a720-sleep {
+					compatible = "arm,idle-state";
+					arm,psci-suspend-param = <0x10000>;
+					local-timer-stop;
+					entry-latency-us = <0x96>;
+					exit-latency-us = <0xbe>;
+					min-residency-us = <0x9c4>;
+					idle-state-name = "C2";
+					phandle = <0x02>;
+				};
+
+				cpu-x4-sleep {
+					compatible = "arm,idle-state";
+					arm,psci-suspend-param = <0x10000>;
+					local-timer-stop;
+					entry-latency-us = <0xeb>;
+					exit-latency-us = <0xdc>;
+					min-residency-us = <0xdac>;
+					idle-state-name = "C2";
+					phandle = <0x03>;
+				};
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/cpus/cpu@0";
+
+		__overlay__ {
+			cpu-idle-states = <&{/fragment@0/__overlay__/idle-states/cpu-a520-sleep}>;
+		};
+	};
+
+	fragment@2 {
+		target-path = "/cpus/cpu@100";
+
+		__overlay__ {
+			cpu-idle-states = <&{/fragment@0/__overlay__/idle-states/cpu-a520-sleep}>;
+		};
+	};
+
+	fragment@3 {
+		target-path = "/cpus/cpu@200";
+
+		__overlay__ {
+			cpu-idle-states = <&{/fragment@0/__overlay__/idle-states/cpu-a520-sleep}>;
+		};
+	};
+
+	fragment@4 {
+		target-path = "/cpus/cpu@300";
+
+		__overlay__ {
+			cpu-idle-states = <&{/fragment@0/__overlay__/idle-states/cpu-a520-sleep}>;
+		};
+	};
+
+	fragment@5 {
+		target-path = "/cpus/cpu@400";
+
+		__overlay__ {
+			cpu-idle-states = <&{/fragment@0/__overlay__/idle-states/cpu-a720-sleep}>;
+		};
+	};
+
+	fragment@6 {
+		target-path = "/cpus/cpu@500";
+
+		__overlay__ {
+			cpu-idle-states = <&{/fragment@0/__overlay__/idle-states/cpu-a720-sleep}>;
+		};
+	};
+
+	fragment@7 {
+		target-path = "/cpus/cpu@600";
+
+		__overlay__ {
+			cpu-idle-states = <&{/fragment@0/__overlay__/idle-states/cpu-a720-sleep}>;
+		};
+	};
+
+	fragment@8 {
+		target-path = "/cpus/cpu@700";
+
+		__overlay__ {
+			cpu-idle-states = <&{/fragment@0/__overlay__/idle-states/cpu-x4-sleep}>;
+		};
+	};
+
+	__local_fixups__ {
+
+		fragment@1 {
+
+			__overlay__ {
+				cpu-idle-states = <0x00>;
+			};
+		};
+
+		fragment@2 {
+
+			__overlay__ {
+				cpu-idle-states = <0x00>;
+			};
+		};
+
+		fragment@3 {
+
+			__overlay__ {
+				cpu-idle-states = <0x00>;
+			};
+		};
+
+		fragment@4 {
+
+			__overlay__ {
+				cpu-idle-states = <0x00>;
+			};
+		};
+
+		fragment@5 {
+
+			__overlay__ {
+				cpu-idle-states = <0x00>;
+			};
+		};
+
+		fragment@6 {
+
+			__overlay__ {
+				cpu-idle-states = <0x00>;
+			};
+		};
+
+		fragment@7 {
+
+			__overlay__ {
+				cpu-idle-states = <0x00>;
+			};
+		};
+
+		fragment@8 {
+
+			__overlay__ {
+				cpu-idle-states = <0x00>;
+			};
+		};
+	};
+};

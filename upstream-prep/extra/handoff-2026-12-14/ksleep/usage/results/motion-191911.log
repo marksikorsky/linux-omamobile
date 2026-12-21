@@ -1,0 +1,25 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion --pulse...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion --pulse.
+slot b successful: yes
+{"level":"1341","miss":0,"late":0}
+{"idle":false,"pulse":true,"resume_ms":5.84,"flip_ms":32.81,"done_ms":38.8,"transfers":70,"seconds":1.1666,"flips":69,"late":0,"max_us":16613}
+{"idle":false,"pulse":true,"resume_ms":4.38,"flip_ms":31.2,"done_ms":38.4,"transfers":71,"seconds":1.1714,"flips":69,"late":0,"max_us":16613}
+{"dpms_wait_ms":369}
+{"blank_ms":1458,"rates":[2028000,421000]}
+{"idle":true,"pulse":true,"resume_ms":33.44,"flip_ms":42.29,"done_ms":48.23,"transfers":68,"seconds":1.1703,"flips":68,"late":0,"max_us":16613}
+{"idle":true,"pulse":true,"resume_ms":32.4,"flip_ms":43.02,"done_ms":49.49,"transfers":68,"seconds":1.172,"flips":68,"late":0,"max_us":16613}
+{"dpms_wait_ms":366}
+{"blank_ms":1767,"rates":[2028000,421000]}
+{"idle":true,"pulse":true,"resume_ms":31.65,"flip_ms":35.53,"done_ms":42.2,"transfers":68,"seconds":1.1716,"flips":69,"late":0,"max_us":16613}
+{"idle":true,"pulse":true,"resume_ms":22.18,"flip_ms":27.6,"done_ms":34.09,"transfers":69,"seconds":1.1736,"flips":69,"late":0,"max_us":16613}
+{"dpms_wait_ms":369}
+{"blank_ms":1619,"rates":[2028000,421000]}
+{"idle":false,"pulse":true,"resume_ms":6.21,"flip_ms":44.9,"done_ms":51.39,"transfers":71,"seconds":1.1727,"flips":68,"late":0,"max_us":16613}
+{"idle":false,"pulse":true,"resume_ms":5.58,"flip_ms":21.86,"done_ms":27.19,"transfers":70,"seconds":1.1713,"flips":70,"late":0,"max_us":16613}
+{"dpms_wait_ms":366}
+{"blank_ms":1773,"rates":[2028000,421000]}
+{"complete":true}
+{"idle_scanout":"0"}
+{"restored":"Off","mif":421000,"timeouts":0}
+komodo-scanout-191911.service: Deactivated successfully.
+komodo-scanout-191911.service: Consumed 3.517s CPU time over 1min 13.010s wall clock time, 24.4M memory peak.

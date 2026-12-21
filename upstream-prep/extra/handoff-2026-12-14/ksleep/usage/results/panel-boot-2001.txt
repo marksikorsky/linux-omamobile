@@ -1,0 +1,49 @@
+Tue Dec 15 20:02:48 -03 2026
+ 20:02:48 up 1 min,  2 users,  load average: 0.90, 0.39, 0.14
+androidboot.slot_suffix = "_b"
+slot b successful: yes
+Starting Komodo 60 Hz display handoff before desktop startup...
+/sys/kernel/notes: OK
+androidboot.slot_suffix = "_b"
+slot b successful: yes
+komodo_scan.ko: OK
+frame completions 282 -> 298
+No external DRM or framebuffer users
+frame completions 5 -> 20
+Driver ready, awaiting desktop confirmation
+komodo-panel-bind.service: Deactivated successfully.
+Finished Komodo 60 Hz display handoff before desktop startup.
+Starting Komodo display idle after desktop and memory policy are ready...
+androidboot.slot_suffix = "_b"
+slot b successful: yes
+/sys/kernel/notes: OK
+Static frame pause active, authorized next boot
+Finished Komodo display idle after desktop and memory policy are ready.
+active
+active
+active
+activating
+inactive
+../../../../bus/platform/drivers/gs-decon-lab
+1
+frame_done 1097
+flips 234
+flip_timeouts 0
+refresh_hz 60
+trigger_masked 1
+flips_late 0
+next-boot-armed
+Discharging
+23
+329
+421000
+ONLINE
+Power save: on
+Tue Dec 15 20:02:48 -03 2026
+enabled
+enabled
+enabled
+wlp1s0 600 
+usb0 2048 
+Off
+1341

@@ -1,0 +1,10 @@
+Tue Dec 15 14:46:21 -03 2026
+(128, 61219)
+sensor rate         240 Hz
+records             1582 in 3.95 s: 400.1 Hz
+interval ms         mean 2.500  sd 0.0086  min 2.466  max 2.535
+latency ms          min 0.79  median 0.99  p95 1.21  max 2.37
+packets             1582 (records per read: 1.00)
+dropped (seq gaps)  0
+ActiveState=active
+NRestarts=0

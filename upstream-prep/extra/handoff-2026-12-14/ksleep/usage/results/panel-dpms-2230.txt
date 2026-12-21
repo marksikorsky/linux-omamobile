@@ -1,0 +1,10 @@
+active
+active
+input /sys/kernel/irq/60/
+22:29:56 Off 421000 kHz frames 1219 flips 159 masked 1 errors 0 timeouts 0 late 0
+22:29:58 On 2028000 kHz frames 1263 flips 192 masked 0 errors 0 timeouts 0 late 0
+22:29:59 On 2028000 kHz frames 1276 flips 193 masked 1 errors 0 timeouts 0 late 0
+22:30:00 On 546000 kHz frames 1276 flips 193 masked 1 errors 0 timeouts 0 late 0
+static frame and low memory rate confirmed
+22:30:02 Off 421000 kHz frames 1296 flips 213 masked 1 errors 0 timeouts 0 late 0
+restored

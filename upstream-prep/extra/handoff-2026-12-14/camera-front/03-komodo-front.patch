@@ -1,0 +1,81 @@
+diff --git a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+--- a/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
++++ b/arch/arm64/boot/dts/exynos/google/zumapro-komodo.dts
+@@ -2254,10 +2254,6 @@
+ 	};
+ };
+ 
+-/*
+- * Bring-up: omamobile,cam-probe powers each camera in stock's order
+- * (dtbo 34 module_power_seq), reads its model ID and powers it off again.
+- */
+ &usi2 {
+ 	status = "okay";
+ };
+@@ -2332,24 +2328,34 @@
+ 	pinctrl-0 = <&cam_hsi2c3_bus>;
+ 	status = "okay";
+ 
+-	/* the front camera (stock sensor-taotie-front), seq@0 */
+-	camera@1a {
+-		compatible = "omamobile,cam-probe";
++	/* The front IMX858 uses the module's SW1 and SW2 load switches. */
++	cam_front: camera@1a {
++		compatible = "google,komodo-imx858-front";
+ 		reg = <0x1a>;
+-		label = "front";
+ 		clocks = <&cmu_top CLK_DOUT_CIS_CLK1>;
+-		assigned-clocks = <&cmu_top CLK_MOUT_CIS_CLK1>, <&cmu_top CLK_DOUT_CIS_CLK1>;
++		assigned-clocks = <&cmu_top CLK_MOUT_CIS_CLK1>,
++				  <&cmu_top CLK_DOUT_CIS_CLK1>;
+ 		assigned-clock-parents = <&oscclk>, <0>;
+ 		assigned-clock-rates = <0>, <24576000>;
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&cam_front_mclk>;
+ 		reset-gpios = <&gpp6 2 GPIO_ACTIVE_LOW>;
+-		p0-supply = <&cam_bb>;
+-		p1-supply = <&cam_1v35>;
+-		p2-supply = <&cam_sw1>;
+-		p3-supply = <&cam_1v8>;
+-		p4-supply = <&cam_sw2>;
+-		omamobile,delays-us = <0 0 0 1000 3000>;
++		vbb-supply = <&cam_bb>;
++		vbuck-supply = <&cam_1v35>;
++		sw1-supply = <&cam_sw1>;
++		vif-supply = <&cam_1v8>;
++		sw2-supply = <&cam_sw2>;
++		firmware-name = "omamobile/camera/imx858-front.bin";
++		orientation = <0>;	/* front */
++
++		port {
++			cam_front_out: endpoint {
++				remote-endpoint = <&csis6_in>;
++				bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
++				data-lanes = <1 2 3>;
++				link-frequencies = /bits/ 64 <980992000>;
++			};
++		};
+ 	};
+ };
+ 
+@@ -2460,6 +2466,20 @@
+ 	};
+ };
+ 
++/* Candidate front link inferred from the Komodo camera HAL. */
++&csis6 {
++	google,lrte-packet-delimiters;
++	status = "okay";
++
++	port {
++		csis6_in: endpoint {
++			remote-endpoint = <&cam_front_out>;
++			bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
++			data-lanes = <1 2 3>;
++		};
++	};
++};
++
+ /* The receive settings are a data file taken from the owner's own phone. */
+ &csis_dcphy {
+ 	firmware-name = "omamobile/camera/zumapro-dcphy.bin";

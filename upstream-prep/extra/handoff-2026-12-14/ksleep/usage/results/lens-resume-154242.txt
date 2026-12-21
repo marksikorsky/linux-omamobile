@@ -1,0 +1,33 @@
+Tue Dec 15 15:43:22 -03 2026
+CP2 sample RTC=18s interval=17.25s ticks=6451 mean_mA=51.36
+CP2 trace suspends 1, the SoC slept 1, stayed up 0
+CP2 trace last: SoC down count 0 -> 1, memory down count 0 -> 1
+CP2 trace last: wake-up status 0x0 0x40000, EINT masks 0xfffbffff 0x3a7ffff 0x0, clock gates handed back 40
+CP2 trace cycle: down 0x7ffcf stuck 0x0 up 0x7ffcf refused 0x0 waits 0 last 0x0 plane restored 1
+CP2 trace cp2: in 0xd wake 0xd ready 0xd released 0xd final 0xd lost 0xf errors 0x0 top 0x8573 -> 0xfff3
+CP2 display frames/s=61 frame_done/s=61 TE/s=62 missed=0 frames while blanked=0
+CP2 failed: PCIe not idle <module>@160 main@539 supervised@513 modem@172 require@59
+komodo-lens-rtc-154242.service: Failed with result 'exit-code'.
+ cam-1v8                          0    5      0 unknown  1850mV     0mA     0mV     0mV 
+    3-000c-vio                    0                                 0mA     0mV     0mV
+    0-000f-vio                    0                                 0mA     0mV     0mV
+ pp3200-cam-bb                    0    8      0  normal  3200mV     0mA  3200mV  3200mV 
+    cam-ldo4                      0    3      0 unknown  2950mV     0mA  2950mV  2950mV 
+       3-000c-vdd                 0                                 0mA     0mV     0mV
+       0-000f-vdd                 0                                 0mA     0mV     0mV
+Off
+421000
+ONLINE
+Power save: on
+Id=omamobile-sitd.service
+ActiveState=active
+NRestarts=0
+
+Id=omamobile-sensor-proxy.service
+ActiveState=active
+NRestarts=0
+● komodo-lens-rtc-154242.service loaded failed failed [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/cp2_rtc.py --supervised-rtc
+flip_timeouts 0
+refresh_hz 60
+flips_late 0
+slot b successful: yes

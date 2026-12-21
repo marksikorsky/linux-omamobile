@@ -1,0 +1,29 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion --pulse...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion --pulse.
+slot b successful: yes
+{"level":"1341","miss":0,"late":0}
+{"idle":false,"pulse":true,"resume_ms":6.66,"flip_ms":47.24,"done_ms":52.47,"transfers":71,"seconds":1.1731,"flips":68,"late":0,"max_us":16608}
+{"idle":false,"pulse":true,"resume_ms":4.86,"flip_ms":43.72,"done_ms":50.92,"transfers":71,"seconds":1.1722,"flips":68,"late":0,"max_us":16613}
+{"idle_scanout":"0"}
+{"restored":"Off","mif":421000,"timeouts":0}
+Traceback (most recent call last):
+  File "/var/lib/k1214/usage/check-scanout.py", line 198, in <module>
+    if sys.argv[1:]!=["--restore"]: main()
+                                    ~~~~^^
+  File "/var/lib/k1214/usage/check-scanout.py", line 152, in main
+    return motion(owner,False,"--pulse" in sys.argv[1:])
+  File "/var/lib/k1214/usage/check-scanout.py", line 121, in motion
+    ensure_blank(owner)
+    ~~~~~~~~~~~~^^^^^^^
+  File "/var/lib/k1214/usage/check-scanout.py", line 55, in ensure_blank
+    wait(owner,.15,False)
+    ~~~~^^^^^^^^^^^^^^^^^
+  File "/var/lib/k1214/usage/check-scanout.py", line 31, in wait
+    u.require(u.read(u.DRM)==("On" if lit else "Off"),"DPMS changed")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/var/lib/k1214/cp2_core.py", line 59, in require
+    raise RuntimeError(reason)
+RuntimeError: DPMS changed
+komodo-scanout-191818.service: Main process exited, code=exited, status=1/FAILURE
+komodo-scanout-191818.service: Failed with result 'exit-code'.
+komodo-scanout-191818.service: Consumed 1.257s CPU time over 17.803s wall clock time, 25.1M memory peak.

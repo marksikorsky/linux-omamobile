@@ -1,0 +1,8 @@
+{"initial":"Off","level":"1341","miss":1,"locked":true,"rates":[2028000,1014000,1014000,2028000]}
+{"ready":"buffer","gpu":"G715"}
+{"phase":"read","wall":12.00021,"renders":1,"p50":11.546,"p95":11.546,"p99":11.546,"late":0,"gaps25":0,"skipped":0,"cycle":0,"mif":2028000,"seconds":12.00536,"ticks":50120,"mA":573.32,"watts":2.269,"scan":60.22,"flips":0,"late_flips":0,"temp":369}
+{"phase":"read","wall":12.0002,"renders":1,"p50":15.839,"p95":15.839,"p99":15.839,"late":0,"gaps25":0,"skipped":0,"cycle":1,"mif":1014000,"seconds":12.00555,"ticks":55735,"mA":637.54,"watts":2.522,"scan":60.22,"flips":0,"late_flips":0,"temp":369}
+{"phase":"read","wall":12.00016,"renders":1,"p50":13.442,"p95":13.442,"p99":13.442,"late":0,"gaps25":0,"skipped":0,"cycle":2,"mif":1014000,"seconds":12.00633,"ticks":54641,"mA":624.99,"watts":2.472,"scan":60.22,"flips":0,"late_flips":0,"temp":369}
+{"phase":"read","wall":12.00017,"renders":1,"p50":13.224,"p95":13.224,"p99":13.224,"late":0,"gaps25":0,"skipped":0,"cycle":3,"mif":2028000,"seconds":12.00516,"ticks":55581,"mA":635.8,"watts":2.514,"scan":60.22,"flips":0,"late_flips":0,"temp":369}
+{"completed":4}
+{"restored":"Off","mif":421000,"timeouts":1}

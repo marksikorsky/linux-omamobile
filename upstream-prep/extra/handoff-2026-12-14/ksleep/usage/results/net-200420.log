@@ -1,0 +1,11 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-switch.py...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-switch.py.
+{"transport":"wlp1s0","https":"200","seconds":0.14,"cell_bytes":[0,0]}
+{"route":"rmnet0","settled_s":0.36,"cell_dns":"yes"}
+{"transport":"rmnet0","https":"200","seconds":1.3,"cell_bytes":[2853,5271]}
+{"wifi_enabled":true}
+{"route":"wlp1s0","settled_s":10.26,"cell_dns":"no"}
+{"transport":"wlp1s0","https":"200","seconds":0.12,"cell_bytes":[0,0]}
+{"complete":true}
+komodo-net-200420.service: Deactivated successfully.
+komodo-net-200420.service: Consumed 2.082s CPU time over 13.994s wall clock time, 25.5M memory peak.

@@ -1,0 +1,7 @@
+{"level":"1341","miss":0}
+{"phase":"A","start":"2028000","end":"2028000","ticks":59073,"seconds":18.0169,"mA":450.27,"fps":60.17,"flips":0,"counts":{}}
+{"phase":"B","start":"546000","end":"546000","ticks":60877,"seconds":18.0191,"mA":463.96,"fps":60.21,"flips":0,"counts":{"enters":1,"resumes":0,"last_us":0,"max_us":0,"errors":0,"low_us":0,"light_us":0,"light_enters":0,"lease":1,"bursts":0}}
+{"phase":"B","start":"546000","end":"546000","ticks":59916,"seconds":18.0198,"mA":456.62,"fps":60.21,"flips":2,"counts":{"enters":2,"resumes":1,"last_us":3421,"max_us":3421,"errors":0,"low_us":34113132,"light_us":0,"light_enters":0,"lease":1,"bursts":0}}
+{"phase":"A","start":"2028000","end":"2028000","ticks":65489,"seconds":18.0174,"mA":499.16,"fps":60.22,"flips":0,"counts":{}}
+{"complete":true}
+{"restored":"Off","mif":421000,"timeouts":0}

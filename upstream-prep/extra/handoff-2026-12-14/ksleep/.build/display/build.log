@@ -1,0 +1,6 @@
+WARNING: The requested image's platform (linux/amd64) does not match the detected host platform (linux/arm64/v8) and no specific platform was requested
+/base/build/kernel-omarchy/.config: OK
+/base/build/kernel-omarchy/arch/arm64/boot/Image: OK
+Reference #8 matched except for build ID 2d8487fb13224d3678bd9094f7753e2a91f2d167
+ffff800080d347b8 t idle_scanout_store
+acce7248f6b87fd202d2d2171471081ddc3513185d3b179e2c5da35fb65ab318  Image-display-test

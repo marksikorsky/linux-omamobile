@@ -1,0 +1,23 @@
+Starting [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion --pulse...
+Started [systemd-run] /usr/bin/python3 -IBu /var/lib/k1214/usage/check-scanout.py --motion --pulse.
+slot b successful: yes
+{"level":"1341","miss":0,"late":0}
+{"idle":false,"pulse":true,"resume_ms":6.65,"flip_ms":30.2,"done_ms":36.11,"transfers":71,"seconds":1.1713,"flips":69,"late":0,"max_us":16608}
+{"idle":false,"pulse":true,"resume_ms":6.77,"flip_ms":31.3,"done_ms":37.2,"transfers":71,"seconds":1.1707,"flips":69,"late":0,"max_us":16608}
+{"idle_scanout":"0"}
+{"restored":"Off","mif":421000,"timeouts":0}
+Traceback (most recent call last):
+  File "/var/lib/k1214/usage/check-scanout.py", line 183, in <module>
+    if sys.argv[1:]!=["--restore"]: main()
+                                    ~~~~^^
+  File "/var/lib/k1214/usage/check-scanout.py", line 137, in main
+    return motion(owner,False,"--pulse" in sys.argv[1:])
+  File "/var/lib/k1214/usage/check-scanout.py", line 106, in motion
+    u.require(u.read(u.MIF)=="421000" and check(owner)["trigger_masked"],"bad blanking")
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/var/lib/k1214/cp2_core.py", line 59, in require
+    raise RuntimeError(reason)
+RuntimeError: bad blanking
+komodo-scanout-191420.service: Main process exited, code=exited, status=1/FAILURE
+komodo-scanout-191420.service: Failed with result 'exit-code'.
+komodo-scanout-191420.service: Consumed 1.279s CPU time over 18.751s wall clock time, 23.8M memory peak.
