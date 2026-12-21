@@ -162,6 +162,13 @@ properties:
       - description: wait after the clock starts
       - description: wait after reset is released
 
+  omamobile,readout-flip:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    enum: [0, 1, 2, 3]
+    description:
+      Mirror the sensor's readout, bit 0 horizontally and bit 1 vertically,
+      for a module that looks through a prism (a folded telephoto).
+
   sony,max-line-throughput:
     $ref: /schemas/types.yaml#/definitions/uint32
     description:

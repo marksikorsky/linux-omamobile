@@ -2429,7 +2429,9 @@
 		sw3-supply = <&cam_sw3>;
 		firmware-name = "omamobile/camera/imx858-tele.bin";
 		orientation = <1>;	/* back */
-		rotation = <270>;	/* checked on the phone: 180 from the main camera */
+		rotation = <90>;	/* checked on the phone, with the flip */
+		/* it looks through a prism: undo the mirror */
+		omamobile,readout-flip = <1>;
 
 		port {
 			cam_tele_out: endpoint {
