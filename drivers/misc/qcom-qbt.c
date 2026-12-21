@@ -11,11 +11,11 @@
  * ships it for these phones (google-modules/fingerprint/qcom/qfs4008):
  *
  *  - /dev/qbt_ipc: one int (enum qbt_fw_event) per read, FW_EVENT_IPC for
- *    every falling edge of the IPC line, and finger down/up from the
- *    optional finger-detect line;
+ *    every falling edge of the IPC line;
  *  - /dev/qbt_fd: struct qbt_fd_buf per read, the touches that start, move
  *    in or leave the sensor's area, taken from the touchscreen by an input
- *    handler;
+ *    handler, and finger down/up from the optional finger-detect line;
+ *  - one open at a time per node, as the vendor driver;
  *  - the QBT_* ioctls on either node, and a "qbt_key_input" input device for
  *    the key events the service injects.
  *
@@ -27,6 +27,10 @@
  * Coordinates are scaled as the vendor driver does: the service sets an area
  * whose left + right is the display width, and touch X and Y are both scaled
  * by display width / touchscreen width.
+ *
+ * A successful read returns 0, not the number of bytes copied: the vendor
+ * driver returns copy_to_user()'s remainder, and the service is written
+ * against that.
  */
 
 #include <linux/cdev.h>
@@ -76,7 +80,9 @@
 #define QBT_CONFIGURE_TOUCH_FD_V3	112
 #define QBT_LPTW_TOUCH			1000
 
+#define QBT_TOUCH_FD_VERSION_2		2
 #define QBT_TOUCH_FD_VERSION		3
+#define QBT_LPTW_FINGER_ID		(-1)
 
 enum qbt_finger_event {
 	QBT_EVENT_FINGER_UP,
@@ -153,6 +159,7 @@ struct qbt_fd_buf {
 
 struct qbt_slot {
 	int id;			/* tracking id, -1: up */
+	int last_id;		/* id at the previous frame */
 	int x, y;		/* display coordinates */
 	bool updated;
 	bool in;		/* reported down, not yet up */
@@ -176,7 +183,9 @@ struct qbt {
 	struct mutex lock;		/* ioctls, irq enables, wakelock */
 	bool ipc_enabled;
 	bool fd_enabled;
-	bool wakelock;
+	unsigned int wakelocks;		/* QBT_ACQUIRE_WAKELOCK count */
+	unsigned long open_mask;	/* BIT(minor): node is open */
+	int fd_gpio_state;		/* last reported, -1: none yet */
 
 	wait_queue_head_t ipc_wait;
 	DECLARE_KFIFO(ipc_fifo, int, QBT_MAX_IPC_EVENTS);
@@ -221,36 +230,55 @@ static irqreturn_t qbt_ipc_irq(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
-static irqreturn_t qbt_fd_irq(int irq, void *data)
-{
-	struct qbt *qbt = data;
-	int down = gpiod_get_value_cansleep(qbt->fd_gpio);
+/* Touch events: touch_lock held */
 
-	if (down < 0)
-		return IRQ_HANDLED;
-	pm_wakeup_dev_event(qbt->dev, QBT_WAKE_HOLD_MS, false);
-	qbt_ipc_push(qbt, down ? FW_EVENT_FINGER_DOWN : FW_EVENT_FINGER_UP);
-
-	return IRQ_HANDLED;
-}
-
-/* Touch events: atomic context, touch_lock held */
-
-static void qbt_fd_push(struct qbt *qbt, int slot, int x, int y, int state)
+static void qbt_fd_push(struct qbt *qbt, int id, int x, int y, int state,
+			bool touch_valid)
 {
 	struct qbt_fd_event ev = {
 		.timestamp = ktime_to_timespec64(ktime_get()),
 		.x = x,
 		.y = y,
-		.id = slot,
+		.id = id,
 		.state = state,
-		.touch_valid = true,
+		.touch_valid = touch_valid,
 	};
 
 	if (!kfifo_put(&qbt->fd_fifo, ev))
 		dev_warn_ratelimited(qbt->dev, "touch event queue full\n");
 }
 
+/* The finger-detect line: an untouched event with only the state */
+static irqreturn_t qbt_fd_irq(int irq, void *data)
+{
+	struct qbt *qbt = data;
+	unsigned long flags;
+	int state = gpiod_get_value_cansleep(qbt->fd_gpio);
+
+	if (state < 0)
+		return IRQ_HANDLED;
+	state = state ? QBT_EVENT_FINGER_DOWN : QBT_EVENT_FINGER_UP;
+
+	spin_lock_irqsave(&qbt->touch_lock, flags);
+	if (state == qbt->fd_gpio_state) {
+		spin_unlock_irqrestore(&qbt->touch_lock, flags);
+		return IRQ_HANDLED;
+	}
+	qbt->fd_gpio_state = state;
+	qbt_fd_push(qbt, 0, 0, 0, state, false);
+	spin_unlock_irqrestore(&qbt->touch_lock, flags);
+
+	pm_wakeup_dev_event(qbt->dev, QBT_WAKE_HOLD_MS, false);
+	wake_up_interruptible(&qbt->fd_wait);
+
+	return IRQ_HANDLED;
+}
+
+/*
+ * The small area is the sensor's as configured; a finger leaves the large
+ * one, grown by a quarter of the size on each side. The vendor driver sets
+ * the large area only for a V3 configuration; here V2 gets it too.
+ */
 static bool qbt_in_area(const struct qbt_touch_config_v3 *c, int x, int y,
 			bool large)
 {
@@ -281,7 +309,10 @@ static void qbt_touch_frame(struct qbt *qbt)
 		struct qbt_slot *s = &qbt->slots[i];
 
 		if (s->updated) {
+			int last_id = s->last_id;
+
 			s->updated = false;
+			s->last_id = s->id;
 			if (!s->in) {
 				if (s->id < 0 || !qbt_in_area(c, s->x, s->y, false))
 					continue;
@@ -291,6 +322,9 @@ static void qbt_touch_frame(struct qbt *qbt)
 				   !qbt_in_area(c, s->x, s->y, true)) {
 				s->in = false;
 				state = QBT_EVENT_FINGER_UP;
+			} else if (s->id != last_id) {
+				/* a new contact with no lift between */
+				state = QBT_EVENT_FINGER_DOWN;
 			} else if (qbt_moved_enough(c, s)) {
 				state = QBT_EVENT_FINGER_MOVE;
 			} else {
@@ -300,7 +334,7 @@ static void qbt_touch_frame(struct qbt *qbt)
 			s->down_x = s->x;
 			s->down_y = s->y;
 			if (c->touch_fd_enable) {
-				qbt_fd_push(qbt, i, s->x, s->y, state);
+				qbt_fd_push(qbt, i, s->x, s->y, state, true);
 				queued = true;
 			}
 		}
@@ -380,7 +414,7 @@ static void qbt_touch_reset(struct qbt *qbt)
 
 	qbt->cur_slot = 0;
 	for (i = 0; i < QBT_MAX_SLOTS; i++)
-		qbt->slots[i] = (struct qbt_slot){ .id = -1 };
+		qbt->slots[i] = (struct qbt_slot){ .id = -1, .last_id = -1 };
 	qbt->any_down = false;
 }
 
@@ -464,7 +498,28 @@ static struct qbt *qbt_from_file(struct file *file)
 
 static int qbt_open(struct inode *inode, struct file *file)
 {
+	struct qbt *qbt = qbt_from_file(file);
+
+	if (test_and_set_bit(iminor(inode), &qbt->open_mask))
+		return -EBUSY;
+
 	return stream_open(inode, file);
+}
+
+static int qbt_release(struct inode *inode, struct file *file)
+{
+	struct qbt *qbt = qbt_from_file(file);
+
+	mutex_lock(&qbt->lock);
+	/* as the vendor driver: a close drops the service's wakelock */
+	if (qbt->wakelocks) {
+		pm_relax(qbt->dev);
+		qbt->wakelocks = 0;
+	}
+	mutex_unlock(&qbt->lock);
+	clear_bit(iminor(inode), &qbt->open_mask);
+
+	return 0;
 }
 
 static ssize_t qbt_read(struct file *file, char __user *buf, size_t count,
@@ -492,7 +547,7 @@ static ssize_t qbt_read(struct file *file, char __user *buf, size_t count,
 			if (ret)
 				return ret;
 		}
-		return copy_to_user(buf, &ev, sizeof(ev)) ? -EFAULT : sizeof(ev);
+		return copy_to_user(buf, &ev, sizeof(ev)) ? -EFAULT : 0;
 	}
 
 	if (count < sizeof(*qbt->fd_buf))
@@ -516,8 +571,7 @@ static ssize_t qbt_read(struct file *file, char __user *buf, size_t count,
 		if (ret)
 			goto out;
 	}
-	ret = copy_to_user(buf, qbt->fd_buf, sizeof(*qbt->fd_buf)) ?
-	      -EFAULT : sizeof(*qbt->fd_buf);
+	ret = copy_to_user(buf, qbt->fd_buf, sizeof(*qbt->fd_buf)) ? -EFAULT : 0;
 	memset(qbt->fd_buf, 0, sizeof(*qbt->fd_buf));
 out:
 	mutex_unlock(&qbt->fd_read_lock);
@@ -560,6 +614,9 @@ static void qbt_set_fd(struct qbt *qbt, bool enable)
 	/* fd_enabled gates the touch handler too: flip it under touch_lock */
 	qbt_irq_set(qbt->fd_irq, &cur, enable);
 	spin_lock_irqsave(&qbt->touch_lock, flags);
+	/* touches seen while disabled were not tracked: start clean */
+	if (cur && !qbt->fd_enabled)
+		qbt_touch_reset(qbt);
 	qbt->fd_enabled = cur;
 	spin_unlock_irqrestore(&qbt->touch_lock, flags);
 }
@@ -573,13 +630,27 @@ static void qbt_report_key(struct qbt *qbt, const struct qbt_key_event *key)
 	input_sync(qbt->keys);
 }
 
-static int qbt_configure(struct qbt *qbt, void __user *uarg, size_t size)
+/* V2 and V3 alike: the version field, not the command, sets the size */
+static int qbt_configure(struct qbt *qbt, void __user *uarg)
 {
 	struct qbt_touch_config_v3 c = {};
 	unsigned long flags;
 
-	if (copy_from_user(&c, uarg, size))
+	if (copy_from_user(&c.version, uarg, sizeof(c.version)))
 		return -EFAULT;
+	switch (c.version.version) {
+	case QBT_TOUCH_FD_VERSION_2:
+		if (copy_from_user(&c, uarg, QBT_TOUCH_CONFIG_V2_SIZE))
+			return -EFAULT;
+		c.intr2_enable = c.touch_fd_enable;
+		break;
+	case QBT_TOUCH_FD_VERSION:
+		if (copy_from_user(&c, uarg, sizeof(c)))
+			return -EFAULT;
+		break;
+	default:
+		return -EINVAL;
+	}
 	if (c.right < c.left || c.bottom < c.top || c.rad_x < 0 || c.rad_y < 0)
 		return -EINVAL;
 
@@ -612,8 +683,10 @@ static void qbt_lptw_touch(struct qbt *qbt, const struct qbt_test_touch *t)
 		return;
 	}
 
+	/* scaled as touches, with an id that marks it as a lock-screen tap */
 	spin_lock_irqsave(&qbt->touch_lock, flags);
-	qbt_fd_push(qbt, 0, t->x, t->y, state);
+	qbt_fd_push(qbt, QBT_LPTW_FINGER_ID, qbt_scale(qbt, t->x),
+		    qbt_scale(qbt, t->y), state, true);
 	spin_unlock_irqrestore(&qbt->touch_lock, flags);
 	wake_up_interruptible(&qbt->fd_wait);
 }
@@ -659,22 +732,16 @@ static long qbt_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			ret = -EFAULT;
 		break;
 	case QBT_CONFIGURE_TOUCH_FD_V2:
-		ret = qbt_configure(qbt, uarg, QBT_TOUCH_CONFIG_V2_SIZE);
-		break;
 	case QBT_CONFIGURE_TOUCH_FD_V3:
-		ret = qbt_configure(qbt, uarg, sizeof(struct qbt_touch_config_v3));
+		ret = qbt_configure(qbt, uarg);
 		break;
 	case QBT_ACQUIRE_WAKELOCK:
-		if (!qbt->wakelock) {
+		if (!qbt->wakelocks++)
 			pm_stay_awake(qbt->dev);
-			qbt->wakelock = true;
-		}
 		break;
 	case QBT_RELEASE_WAKELOCK:
-		if (qbt->wakelock) {
+		if (qbt->wakelocks && !--qbt->wakelocks)
 			pm_relax(qbt->dev);
-			qbt->wakelock = false;
-		}
 		break;
 	case QBT_INTR2_TEST:
 		if (copy_from_user(&t2, uarg, sizeof(t2)))
@@ -703,6 +770,7 @@ static long qbt_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 static const struct file_operations qbt_fops = {
 	.owner = THIS_MODULE,
 	.open = qbt_open,
+	.release = qbt_release,
 	.read = qbt_read,
 	.poll = qbt_poll,
 	.unlocked_ioctl = qbt_ioctl,
@@ -753,7 +821,7 @@ static void qbt_relax(void *data)
 {
 	struct qbt *qbt = data;
 
-	if (qbt->wakelock)
+	if (qbt->wakelocks)
 		pm_relax(qbt->dev);
 }
 
@@ -784,6 +852,7 @@ static int qbt_probe(struct platform_device *pdev)
 	INIT_KFIFO(qbt->ipc_fifo);
 	INIT_KFIFO(qbt->fd_fifo);
 	qbt_touch_reset(qbt);
+	qbt->fd_gpio_state = -1;
 
 	/* The sensor's 1.8 V; stock keeps it always on (S2MPG15 LDO22S). */
 	ret = devm_regulator_get_enable_optional(dev, "vdd");
