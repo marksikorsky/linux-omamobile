@@ -14,6 +14,7 @@
 #define S2MPG15_PMIC_L11S_CTRL		0x39
 #define S2MPG15_PMIC_L12S_CTRL		0x3a
 #define S2MPG15_PMIC_L15S_CTRL		0x3d
+#define S2MPG15_PMIC_L22S_CTRL		0x44
 
 /* GPIO registers (access type 0x0c): INT1-3 clear on read, then masks, status, SET */
 enum s2mpg15_gpio_reg {
