@@ -258,20 +258,6 @@ static const struct gs201_dcphy_soc gs201_dcphy_zumapro = {
 
 #define DCPHY_PAIR_LANES	4
 
-/*
- * Bring-up: move one link's lane window and reset bits, to find where an
- * undescribed module is wired without a new kernel (Komodo's telephoto).
- */
-static int bringup_phy_link = -1;
-module_param(bringup_phy_link, int, 0444);
-MODULE_PARM_DESC(bringup_phy_link, "bring-up: link whose layout is overridden (-1: none)");
-static uint bringup_phy_offset;
-module_param(bringup_phy_offset, uint, 0444);
-MODULE_PARM_DESC(bringup_phy_offset, "bring-up: that link's first lane offset (0: keep)");
-static uint bringup_phy_reset;
-module_param(bringup_phy_reset, uint, 0444);
-MODULE_PARM_DESC(bringup_phy_reset, "bring-up: that link's reset bits (0: keep)");
-
 /* Data lanes the link drives as powered: its own, or four as a pair */
 static unsigned int gs201_dcphy_nr_lanes(struct gs201_dcphy_link *link)
 {
@@ -884,14 +870,6 @@ static int gs201_dcphy_probe(struct platform_device *pdev)
 		link->can_pair = soc->layout[i].can_pair;
 		link->partner_clk = soc->layout[i].partner_clk;
 		link->reset_bits = soc->layout[i].reset_bits;
-		if (i == bringup_phy_link) {
-			if (bringup_phy_offset)
-				link->offset = bringup_phy_offset;
-			if (bringup_phy_reset)
-				link->reset_bits = bringup_phy_reset;
-			dev_warn(dev, "bring-up: link %u at 0x%x, reset bits 0x%x\n",
-				 i, link->offset, link->reset_bits);
-		}
 		if (!link->max_lanes)
 			continue;
 
