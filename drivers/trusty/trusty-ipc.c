@@ -2227,18 +2227,22 @@ static void tipc_virtio_remove(struct virtio_device *vdev)
 
 	mutex_lock(&vds->lock);
 	vds->state = VDS_DEAD;
-	vds->vdev = NULL;
 	mutex_unlock(&vds->lock);
 
 	vdev->config->reset(vdev);
 
 	idr_destroy(&vds->addr_idr);
 
+	/* the buffers are reclaimed through vds->vdev: clear it only after */
 	_cleanup_vq(vds, vds->rxvq);
 	_cleanup_vq(vds, vds->txvq);
 	vds_free_msg_buf_list(vds, &vds->free_buf_list);
 
-	vdev->config->del_vqs(vds->vdev);
+	vdev->config->del_vqs(vdev);
+
+	mutex_lock(&vds->lock);
+	vds->vdev = NULL;
+	mutex_unlock(&vds->lock);
 
 	kref_put(&vds->refcount, _free_vds);
 }
