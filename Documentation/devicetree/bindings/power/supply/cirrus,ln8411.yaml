@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/power/supply/cirrus,ln8411.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Cirrus Logic LN8411 direct charger
+
+maintainers:
+  - Mark Sikorsky <75419115+marksikorsky@users.noreply.github.com>
+
+description:
+  The LN8411 (from Lion Semiconductor, now Cirrus Logic) is a switched
+  capacitor charge pump that divides VBUS by four or by two straight into
+  the battery. It has no charge current control of its own, so the current
+  is set at a USB PD PPS adapter through the USB Type-C port controller's
+  power supply, while the main charger has its input off. The Pixel 9 Pro
+  (zumapro) has it beside a MAX77779 charger.
+
+allOf:
+  - $ref: power-supply.yaml#
+
+properties:
+  compatible:
+    const: cirrus,ln8411
+
+  reg:
+    maxItems: 1
+
+  power-supplies:
+    maxItems: 1
+    description: The USB Type-C port controller whose USB PD power supply
+      feeds the charge pump; the adapter is driven through it.
+
+  cirrus,main-charger:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: The battery charger on the same VBUS. Its input is turned
+      off (charge behaviour force-discharge) while the charge pump runs.
+
+  cirrus,fuel-gauge:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: The fuel gauge of the battery the charge pump charges, for
+      its voltage and temperature.
+
+  cirrus,si-fet-ovp-drive:
+    type: boolean
+    description: The input safety switch is a 10 V silicon FET.
+
+  cirrus,input-current-limit-microamp:
+    default: 3000000
+    description: The most input current the board takes.
+
+  cirrus,charge-current-max-microamp:
+    description: The most battery current to charge with.
+
+  cirrus,charge-voltage-microvolt:
+    minimum: 3600000
+    maximum: 4425000
+    description: The battery voltage to hold in CV.
+
+  cirrus,handover-current-microamp:
+    description: Under this battery current in CV the charge pump stops and
+      the main charger finishes the charge.
+
+  cirrus,battery-temp-range-millicelsius:
+    items:
+      - description: lowest battery temperature to charge at
+      - description: highest battery temperature to charge at
+    description: The charge pump only runs with the battery inside this
+      range. Defaults to 20 to 42 degrees.
+
+  "#cooling-cells":
+    const: 2
+
+required:
+  - compatible
+  - reg
+  - power-supplies
+  - cirrus,main-charger
+  - cirrus,fuel-gauge
+  - cirrus,charge-current-max-microamp
+  - cirrus,charge-voltage-microvolt
+  - cirrus,handover-current-microamp
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        charger@6e {
+            compatible = "cirrus,ln8411";
+            reg = <0x6e>;
+            power-supplies = <&usb_tcpc>;
+            cirrus,main-charger = <&charger>;
+            cirrus,fuel-gauge = <&fuel_gauge>;
+            cirrus,si-fet-ovp-drive;
+            cirrus,charge-current-max-microamp = <7413000>;
+            cirrus,charge-voltage-microvolt = <4350000>;
+            cirrus,handover-current-microamp = <2470000>;
+            #cooling-cells = <2>;
+        };
+    };
