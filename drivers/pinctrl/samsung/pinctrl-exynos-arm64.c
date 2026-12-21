@@ -2568,66 +2568,92 @@ static const struct samsung_pin_ctrl zumapro_pin_ctrl[] __initconst = {
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_alive),
 		.eint_gpio_init	= exynos_eint_gpio_init,
 		.eint_wkup_init	= exynos_eint_wkup_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 1: CUSTOM */
 		.pin_banks	= zumapro_pin_custom,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_custom),
 		.eint_wkup_init	= exynos_eint_wkup_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 2: FAR */
 		.pin_banks	= zumapro_pin_far,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_far),
 		.eint_wkup_init	= exynos_eint_wkup_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 3: GSACORE0 */
 		.pin_banks	= zumapro_pin_gsacore0,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsacore0),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 4: GSACORE1 */
 		.pin_banks	= zumapro_pin_gsacore1,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsacore1),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 5: GSACORE2 */
 		.pin_banks	= zumapro_pin_gsacore2,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsacore2),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 6: GSACORE3 */
 		.pin_banks	= zumapro_pin_gsacore3,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsacore3),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 7: GSACTRL */
 		.pin_banks	= zumapro_pin_gsactrl,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_gsactrl),
 		.eint_wkup_init	= exynos_eint_wkup_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 8: HSI1 */
 		.pin_banks	= zumapro_pin_hsi1,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_hsi1),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 9: HSI2 */
 		.pin_banks	= zumapro_pin_hsi2,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_hsi2),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 10: HSI2UFS */
 		.pin_banks	= zumapro_pin_hsi2ufs,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_hsi2ufs),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 11: PERIC0 */
 		.pin_banks	= zumapro_pin_peric0,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_peric0),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	}, {
 		/* Controller 12: PERIC1 */
 		.pin_banks	= zumapro_pin_peric1,
 		.nr_banks	= ARRAY_SIZE(zumapro_pin_peric1),
 		.eint_gpio_init	= exynos_eint_gpio_init,
+		.suspend	= gs101_pinctrl_suspend,
+		.resume		= gs101_pinctrl_resume,
 	},
 };
 
