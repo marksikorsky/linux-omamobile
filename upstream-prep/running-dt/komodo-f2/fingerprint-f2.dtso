@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Fingerprint F2 test (device/komodo/FINGERPRINT-PLAN.md): the ultrasonic
+ * sensor's node, its 1.85 V (S2MPG15 LDO22S) and its IPC line (gpa7-6),
+ * laid over the phone's own live device tree for a kexec, so the
+ * bootloader's fixups stay. The same nodes are in zumapro-komodo.dts on the
+ * kernel branch, disabled.
+ *
+ * The sensor's touchscreen is left to the driver's fallback (the first
+ * direct multitouch device), so the overlay needs no touchscreen label.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+
+&{/} {
+	fingerprint {
+		compatible = "qcom,qbt-handler";
+		ipc-gpios = <&gpa7 6 GPIO_ACTIVE_HIGH>;
+		vdd-supply = <&udfps_1v85>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&komodo_fp_ipc>;
+	};
+};
+
+&acpm_ipc {
+	pmic-2 {
+		compatible = "samsung,s2mpg15-pmic";
+
+		regulators {
+			/* handed over at 1.80 V; stock asks 1.85 V; firmware-owned */
+			udfps_1v85: ldo22s {
+				regulator-name = "udfps-1v8";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1850000>;
+			};
+		};
+	};
+};
+
+&pinctrl_alive {
+	komodo_fp_ipc: fp-ipc-pins {
+		samsung,pins = "gpa7-6";
+		samsung,pin-function = <0xf>;	/* EXYNOS_PIN_FUNC_EINT */
+		samsung,pin-pud = <3>;		/* EXYNOS_PIN_PULL_UP */
+		samsung,pin-drv = <0>;
+	};
+};
+
+&gpa7 {
+	interrupt-controller;
+	#interrupt-cells = <2>;
+	interrupts = <GIC_SPI 36 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 37 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 38 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 39 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 41 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 42 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 43 IRQ_TYPE_LEVEL_HIGH>;
+};

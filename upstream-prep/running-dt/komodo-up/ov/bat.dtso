@@ -1,0 +1,6 @@
+/dts-v1/;
+/plugin/;
+/* Trial: 0.5 C of the 4942 mAh design capacity as the charge current cap. */
+&{/battery} {
+	constant-charge-current-max-microamp = <2471000>;
+};

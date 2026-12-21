@@ -1,0 +1,24 @@
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+&gpa0 {
+	nfc-chip-enable-hog {
+		gpio-hog;
+		gpios = <1 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "nfc-chip-enable";
+	};
+};
+&hsi2c9 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	nfc@8 {
+		compatible = "st,st54l", "nxp,nxp-nci-i2c";
+		reg = <0x08>;
+		clocks = <&pmu_system_controller 0>;
+		interrupt-parent = <&gpa7>;
+		interrupts = <5 IRQ_TYPE_LEVEL_HIGH>;
+		enable-gpios = <&gph1 6 GPIO_ACTIVE_HIGH>;
+	};
+};

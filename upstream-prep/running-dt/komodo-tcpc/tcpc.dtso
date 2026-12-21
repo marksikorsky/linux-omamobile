@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Komodo's USB-C port controller is a MAX77779 TCPC (vendor 0x0456,
+ * product 0x7779 read on the phone), as on the Pixel 9a. Connector as tegu. */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/soc/usi@108d00c0/i2c@108d0000/tcpc@25";
+		__overlay__ {
+			compatible = "maxim,max77779-tcpc";
+			status = "okay";
+			connector {
+				self-powered;
+				op-sink-microwatt = <2600000>;
+				/* PDO_FIXED(5000, 3000, PDO_FIXED_USB_COMM) */
+				sink-pdos = <0x0401912c>;
+			};
+		};
+	};
+};

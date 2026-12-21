@@ -1,0 +1,69 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+
+			hsi2c9-bus-pins {
+				samsung,pins = "gpp19-4", "gpp19-5";
+				samsung,pin-function = <0x02>;
+				samsung,pin-pud = <0x00>;
+				samsung,pin-drv = <0x00>;
+				samsung,pin-con-pdn = <0x03>;
+				samsung,pin-pud-pdn = <0x00>;
+				phandle = <0x01>;
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@2 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			status = "okay";
+		};
+	};
+
+	fragment@3 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			clock-frequency = <0xe7ef0>;
+			pinctrl-names = "default";
+			pinctrl-0 = <0x01>;
+			status = "okay";
+		};
+	};
+
+	__symbols__ {
+		komodo_hsi2c9_bus = "/fragment@0/__overlay__/hsi2c9-bus-pins";
+	};
+
+	__fixups__ {
+		pinctrl_peric1 = "/fragment@0:target:0";
+		sysreg_peric1 = "/fragment@1:target:0";
+		usi9 = "/fragment@2:target:0";
+		hsi2c9 = "/fragment@3:target:0";
+	};
+
+	__local_fixups__ {
+
+		fragment@3 {
+
+			__overlay__ {
+				pinctrl-0 = <0x00>;
+			};
+		};
+	};
+};

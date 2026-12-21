@@ -1,0 +1,44 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+
+			nfc-chip-enable-hog {
+				gpio-hog;
+				gpios = <0x01 0x00>;
+				output-high;
+				line-name = "nfc-chip-enable";
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			#address-cells = <0x01>;
+			#size-cells = <0x00>;
+
+			nfc@8 {
+				compatible = "st,st54l", "nxp,nxp-nci-i2c";
+				reg = <0x08>;
+				clocks = <0xffffffff 0x00>;
+				interrupt-parent = <0xffffffff>;
+				interrupts = <0x05 0x04>;
+				enable-gpios = <0xffffffff 0x06 0x00>;
+			};
+		};
+	};
+
+	__fixups__ {
+		gpa0 = "/fragment@0:target:0";
+		hsi2c9 = "/fragment@1:target:0";
+		pmu_system_controller = "/fragment@1/__overlay__/nfc@8:clocks:0";
+		gpa7 = "/fragment@1/__overlay__/nfc@8:interrupt-parent:0";
+		gph1 = "/fragment@1/__overlay__/nfc@8:enable-gpios:0";
+	};
+};

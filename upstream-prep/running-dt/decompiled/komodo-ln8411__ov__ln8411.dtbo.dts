@@ -1,0 +1,28 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target-path = "/soc/usi@10ca00c0/i2c@10ca0000";
+
+		__overlay__ {
+			#address-cells = <0x01>;
+			#size-cells = <0x00>;
+
+			charger@6e {
+				compatible = "cirrus,ln8411";
+				reg = <0x6e>;
+				power-supplies = <0x122>;
+				cirrus,main-charger = <0x40>;
+				cirrus,si-fet-ovp-drive;
+				cirrus,input-current-limit-microamp = <0x2dc6c0>;
+				cirrus,charge-current-max-microamp = <0x711d08>;
+				cirrus,charge-voltage-microvolt = <0x426030>;
+				cirrus,handover-current-microamp = <0x25b070>;
+				cirrus,battery-temp-range-millicelsius = <0x4e20 0xa410>;
+				#cooling-cells = <0x02>;
+				status = "disabled";
+			};
+		};
+	};
+};

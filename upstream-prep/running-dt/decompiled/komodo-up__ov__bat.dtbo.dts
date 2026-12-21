@@ -1,0 +1,12 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target-path = "/battery";
+
+		__overlay__ {
+			constant-charge-current-max-microamp = <0x25b458>;
+		};
+	};
+};

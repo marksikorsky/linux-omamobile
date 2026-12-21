@@ -1,0 +1,101 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			#address-cells = <0x01>;
+			#size-cells = <0x00>;
+
+			camera@1a {
+				compatible = "google,komodo-imx858-front";
+				vbb-supply = <0xffffffff>;
+				vbuck-supply = <0xffffffff>;
+				sw1-supply = <0xffffffff>;
+				vif-supply = <0xffffffff>;
+				sw2-supply = <0xffffffff>;
+				firmware-name = "omamobile/camera/imx858-front.bin";
+				orientation = <0x00>;
+
+				port {
+
+					endpoint {
+						remote-endpoint = <0x01>;
+						bus-type = <0x01>;
+						data-lanes = <0x01 0x02 0x03>;
+						link-frequencies = <0x00 0x3a78c000>;
+						phandle = <0x02>;
+					};
+				};
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			google,lrte-packet-delimiters;
+			status = "okay";
+
+			port {
+
+				endpoint {
+					remote-endpoint = <0x02>;
+					bus-type = <0x01>;
+					data-lanes = <0x01 0x02 0x03>;
+					phandle = <0x01>;
+				};
+			};
+		};
+	};
+
+	__symbols__ {
+		cam_front_out = "/fragment@0/__overlay__/camera@1a/port/endpoint";
+		csis6_in = "/fragment@1/__overlay__/port/endpoint";
+	};
+
+	__fixups__ {
+		hsi2c3 = "/fragment@0:target:0";
+		cam_bb = "/fragment@0/__overlay__/camera@1a:vbb-supply:0";
+		cam_1v35 = "/fragment@0/__overlay__/camera@1a:vbuck-supply:0";
+		cam_sw1 = "/fragment@0/__overlay__/camera@1a:sw1-supply:0";
+		cam_1v8 = "/fragment@0/__overlay__/camera@1a:vif-supply:0";
+		cam_sw2 = "/fragment@0/__overlay__/camera@1a:sw2-supply:0";
+		csis6 = "/fragment@1:target:0";
+	};
+
+	__local_fixups__ {
+
+		fragment@0 {
+
+			__overlay__ {
+
+				camera@1a {
+
+					port {
+
+						endpoint {
+							remote-endpoint = <0x00>;
+						};
+					};
+				};
+			};
+		};
+
+		fragment@1 {
+
+			__overlay__ {
+
+				port {
+
+					endpoint {
+						remote-endpoint = <0x00>;
+					};
+				};
+			};
+		};
+	};
+};

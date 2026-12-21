@@ -1,0 +1,23 @@
+/dts-v1/;
+/plugin/;
+
+/* Trial: the LN8411 charge pump on HSI2C10 (bus, pins and USI are already on). */
+&{/soc/usi@10ca00c0/i2c@10ca0000} {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	charger@6e {
+		compatible = "cirrus,ln8411";
+		reg = <0x6e>;
+		power-supplies = <0x122>;		/* tcpc@25 */
+		cirrus,main-charger = <0x40>;		/* charger@69 */
+		cirrus,si-fet-ovp-drive;
+		cirrus,input-current-limit-microamp = <3000000>;
+		cirrus,charge-current-max-microamp = <7413000>;
+		cirrus,charge-voltage-microvolt = <4350000>;
+		cirrus,handover-current-microamp = <2470000>;
+		cirrus,battery-temp-range-millicelsius = <20000 42000>;
+		#cooling-cells = <2>;
+		status = "disabled";
+	};
+};

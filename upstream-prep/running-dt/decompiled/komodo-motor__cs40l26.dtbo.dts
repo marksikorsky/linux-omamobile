@@ -1,0 +1,69 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+
+			haptic-reset-pins {
+				samsung,pins = "gph2-3";
+				samsung,pin-function = <0x01>;
+				samsung,pin-pud = <0x00>;
+				samsung,pin-con-pdn = <0x03>;
+				samsung,pin-pud-pdn = <0x00>;
+				phandle = <0x01>;
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			#address-cells = <0x01>;
+			#size-cells = <0x00>;
+
+			haptic-driver@43 {
+				compatible = "cirrus,cs40l26a";
+				reg = <0x43>;
+				interrupt-parent = <0xffffffff>;
+				interrupts = <0x03 0x08>;
+				reset-gpios = <0xffffffff 0x03 0x01>;
+				pinctrl-names = "default";
+				pinctrl-0 = <0x01>;
+				cirrus,boost-peak-microamp = <0x2625a0>;
+				cirrus,boost-ctl-microvolt = <0xa7d8c0>;
+				cirrus,lra-f0-hz = <0x82>;
+				cirrus,lra-redc-micro-ohms = <0xc65d40>;
+				cirrus,vpbr-threshold-microvolt = <0x2de600>;
+				status = "okay";
+			};
+		};
+	};
+
+	__symbols__ {
+		komodo_haptic_reset = "/fragment@0/__overlay__/haptic-reset-pins";
+	};
+
+	__fixups__ {
+		pinctrl_hsi1 = "/fragment@0:target:0";
+		hsi2c9 = "/fragment@1:target:0";
+		gpa6 = "/fragment@1/__overlay__/haptic-driver@43:interrupt-parent:0";
+		gph2 = "/fragment@1/__overlay__/haptic-driver@43:reset-gpios:0";
+	};
+
+	__local_fixups__ {
+
+		fragment@1 {
+
+			__overlay__ {
+
+				haptic-driver@43 {
+					pinctrl-0 = <0x00>;
+				};
+			};
+		};
+	};
+};

@@ -1,0 +1,19 @@
+/dts-v1/;
+
+/ {
+
+	fragment@0 {
+		target-path = "/soc/usi@108d00c0/i2c@108d0000/tcpc@25";
+
+		__overlay__ {
+			compatible = "maxim,max77779-tcpc";
+			status = "okay";
+
+			connector {
+				self-powered;
+				op-sink-microwatt = <0x27ac40>;
+				sink-pdos = <0x401912c>;
+			};
+		};
+	};
+};
