@@ -242,6 +242,19 @@ config GOODIX_FP
 	  To compile this driver as a module, choose M here: the module will be
 	  called goodix-fp.
 
+config QCOM_QBT
+	tristate "Qualcomm ultrasonic fingerprint sensor (AP side)"
+	depends on OF && INPUT && GPIOLIB
+	help
+	  IPC line and touch-down handling for Qualcomm ultrasonic
+	  under-display fingerprint sensors whose bus is owned by a trusted
+	  application in the secure world, as on the Google Pixel 9, 9 Pro
+	  and 9 Pro XL. Provides the /dev/qbt_ipc and /dev/qbt_fd devices
+	  that the vendor fingerprint service uses.
+
+	  To compile this driver as a module, choose M here: the module will be
+	  called qcom-qbt.
+
 config HI6421V600_IRQ
 	tristate "HiSilicon Hi6421v600 IRQ and powerkey"
 	depends on OF
