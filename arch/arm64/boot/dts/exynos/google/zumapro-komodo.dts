@@ -2381,6 +2381,7 @@
 		sw2-supply = <&cam_sw2>;
 		firmware-name = "omamobile/camera/imx858-front.bin";
 		orientation = <0>;	/* front */
+		rotation = <270>;	/* checked on the phone: a selfie stands upright */
 
 		port {
 			cam_front_out: endpoint {
