@@ -451,3 +451,20 @@
 	operating-points-v2 = <&komodo_gpu_opp>;
 	status = "disabled";
 };
+
+&pinctrl_peric1 {
+	komodo_hsi2c9_bus: hsi2c9-bus-pins {
+		samsung,pins = "gpp19-4", "gpp19-5";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_2>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <EXYNOS_PIN_PDN_PREV>;
+		samsung,pin-pud-pdn = <EXYNOS_PIN_PULL_NONE>;
+	};
+};
+
+komodo_i2c9: &hsi2c9 {
+	clock-frequency = <950000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&komodo_hsi2c9_bus>;
+};
