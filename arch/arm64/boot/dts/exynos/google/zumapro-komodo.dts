@@ -22,6 +22,23 @@
 	model = "Google Pixel 9 Pro XL";
 	compatible = "google,zumapro-komodo", "google,zumapro";
 
+	/*
+	 * The Qualcomm ultrasonic under-display fingerprint sensor. A trusted
+	 * application in Trusty owns its SPI bus, so the node sits on no bus
+	 * and describes the IPC line on gpa7-6, its 1.85 V and the
+	 * touchscreen that reports a finger on it (Google's GPL
+	 * zuma-board-ultrasonic-udfps.dtsi). Off until the fingerprint test.
+	 */
+	fingerprint {
+		compatible = "qcom,qbt-handler";
+		ipc-gpios = <&gpa7 6 GPIO_ACTIVE_HIGH>;
+		touchscreen = <&komodo_touchscreen>;
+		vdd-supply = <&udfps_1v85>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&komodo_fp_ipc>;
+		status = "disabled";
+	};
+
 	gpio-keys {
 		compatible = "gpio-keys";
 
@@ -228,6 +245,23 @@
 			};
 		};
 	};
+
+	pmic-2 {
+		compatible = "samsung,s2mpg15-pmic";
+
+		regulators {
+			/*
+			 * The fingerprint sensor's 1.85 V, always on in stock's
+			 * DT; here its driver enables it. min = max records
+			 * stock's value.
+			 */
+			udfps_1v85: ldo22s {
+				regulator-name = "udfps-1v85";
+				regulator-min-microvolt = <1850000>;
+				regulator-max-microvolt = <1850000>;
+			};
+		};
+	};
 };
 
 &ap2apm_mailbox {
@@ -264,6 +298,13 @@
 
 &pinctrl_alive {
 	status = "okay";
+
+	komodo_fp_ipc: fp-ipc-pins {
+		samsung,pins = "gpa7-6";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
+		samsung,pin-drv = <0>;
+	};
 
 	komodo_usb_pd_irq: usb-pd-irq-pins {
 		samsung,pins = "gpa8-3";
@@ -372,10 +413,24 @@
 	status = "okay";
 };
 
+/* The fingerprint sensor's IPC line (gpa7-6). */
+&gpa7 {
+	interrupt-controller;
+	#interrupt-cells = <2>;
+	interrupts = <GIC_SPI 36 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 37 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 38 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 39 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 41 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 42 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 43 IRQ_TYPE_LEVEL_HIGH>;
+};
+
 &spi20 {
 	status = "okay";
 
-	touchscreen@0 {
+	komodo_touchscreen: touchscreen@0 {
 		compatible = "syna,s3908";
 		reg = <0>;
 		spi-max-frequency = <10000000>;
