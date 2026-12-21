@@ -2435,7 +2435,7 @@
 			cam_tele_out: endpoint {
 				remote-endpoint = <&csis2_in>;
 				bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
-				data-lanes = <1 2 3>;
+				data-lanes = <1 2>;	/* two trios, unlike the other modules */
 				link-frequencies = /bits/ 64 <980992000>;
 			};
 		};
@@ -2563,7 +2563,7 @@
 	};
 };
 
-/* Candidate telephoto link, from the stock camera HAL's link table. */
+/* The telephoto's receiver: two C-PHY trios on DC-PHY slave 2. */
 &csis2 {
 	google,lrte-packet-delimiters;
 	status = "okay";
@@ -2572,7 +2572,7 @@
 		csis2_in: endpoint {
 			remote-endpoint = <&cam_tele_out>;
 			bus-type = <MEDIA_BUS_TYPE_CSI2_CPHY>;
-			data-lanes = <1 2 3>;
+			data-lanes = <1 2>;
 		};
 	};
 };
