@@ -1341,7 +1341,12 @@ static void ln8411_work(struct work_struct *work)
 			ln8411_queue(ln, LN8411_IDLE_T);
 			return;
 		}
-		ln8411_queue(ln, LN8411_ENABLE_DELAY_T);
+		/*
+		 * The contract changes during the start kicked the work already
+		 * (external_power_changed while IDLE): push it back, so the pump
+		 * gets its enable delay before the first check.
+		 */
+		ln8411_kick(ln, LN8411_ENABLE_DELAY_T);
 		return;
 	}
 
