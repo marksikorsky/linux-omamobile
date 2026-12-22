@@ -51,6 +51,9 @@
 #define LN8411_IBUS_UCP			0x06
 #define LN8411_PMID2OUT_OVP		0x07
 #define LN8411_PMID2OUT_UVP		0x08
+#define LN8411_CONVERTER		0x09
+#define  LN8411_VBUS_ERRORLO_STAT	BIT(4)
+#define  LN8411_VBUS_ERRORHI_STAT	BIT(3)
 #define LN8411_CTRL1			0x0a
 #define  LN8411_CP_EN			BIT(7)
 #define  LN8411_QB_EN			BIT(6)
@@ -172,6 +175,9 @@ enum ln8411_adc {
 #define LN8411_CC_CHECK_T		5000
 #define LN8411_CV_CHECK_T		5000
 #define LN8411_RETRY_T			60000
+/* a pump that will not switch at the preset: adapter steps to find its window */
+#define LN8411_WINDOW_STEP		40000
+#define LN8411_WINDOW_TRIES		15
 /*
  * A PPS source drops the contract with a hard reset when no request comes
  * for tPPSTimeout (15 s; a Samsung adapter did it after 12.9 s) and mainline
@@ -293,6 +299,8 @@ struct ln8411 {
 	unsigned long retry_at;
 	int fails;
 	int ucp_retries;
+	int window_tries;
+	bool dumped;
 	int ratio;		/* 4 or 2 */
 	int cc_max;
 	int iin_cc;
@@ -584,6 +592,77 @@ static int ln8411_check_active(struct ln8411 *ln)
 	if ((sts & LN8411_STANDBY_STS) && (safety & LN8411_REV_IBUS_LATCHED))
 		return -EAGAIN;
 	return -EIO;
+}
+
+static int ln8411_pd_request(struct ln8411 *ln);
+
+/*
+ * Everything a start that failed can be judged by, once a session, in the
+ * shape of Google's dump_all_regs(): 0x00-0x9c, 0xbc-0xbe and the ADC.
+ */
+static void ln8411_dump(struct ln8411 *ln, const char *why)
+{
+	u8 regs[0x9d], hi[3];
+	int vbus = 0, vout = 0, vbat = 0, i;
+
+	if (ln->dumped)
+		return;
+	ln->dumped = true;
+
+	ln8411_read_adc(ln, LN8411_ADC_VBUS, &vbus);
+	ln8411_read_adc(ln, LN8411_ADC_VOUT, &vout);
+	ln8411_read_adc(ln, LN8411_ADC_VBAT, &vbat);
+	dev_info(ln->dev, "register dump (%s): VBUS %d mV VOUT %d mV VBAT %d mV\n",
+		 why, vbus / 1000, vout / 1000, vbat / 1000);
+	if (regmap_bulk_read(ln->map, 0, regs, sizeof(regs)) ||
+	    regmap_bulk_read(ln->map, 0xbc, hi, sizeof(hi)))
+		return;
+	for (i = 0; i < sizeof(regs); i += 16)
+		dev_info(ln->dev, "%02x: %*ph\n", i,
+			 (int)min_t(size_t, 16, sizeof(regs) - i), &regs[i]);
+	dev_info(ln->dev, "bc: %*ph\n", (int)sizeof(hi), hi);
+}
+
+/*
+ * The pump stays in standby, with no fault, while VBUS is outside the window
+ * it starts in (CONVERTER VBUS_ERRORHI/LO). Google's preset, ratio x VBAT +
+ * 0.5 V, is 3 % over 4:1 but 6 % over 2:1. Step the adapter towards the
+ * window and turn the pump over. 0: not that, so the start has failed.
+ */
+static int ln8411_start_window(struct ln8411 *ln)
+{
+	unsigned int conv;
+	int vbat, ta_vol, ret;
+
+	ret = regmap_read(ln->map, LN8411_CONVERTER, &conv);
+	if (ret)
+		return ret;
+	if (!(conv & (LN8411_VBUS_ERRORHI_STAT | LN8411_VBUS_ERRORLO_STAT)) ||
+	    ln->window_tries <= 0)
+		return 0;
+	ret = ln8411_read_adc(ln, LN8411_ADC_VBAT, &vbat);
+	if (ret)
+		return ret;
+
+	ta_vol = ln->ta_vol + (conv & LN8411_VBUS_ERRORHI_STAT ?
+			       -LN8411_WINDOW_STEP : LN8411_WINDOW_STEP);
+	if (ta_vol < ln->ratio * vbat || ta_vol > ln->ta_max_vol)
+		return 0;
+	ln->window_tries--;
+	dev_info(ln->dev, "start window: CONVERTER %#04x, VBAT %d mV, adapter %d -> %d mV\n",
+		 conv, vbat / 1000, ln->ta_vol / 1000, ta_vol / 1000);
+
+	ret = ln8411_pump_off(ln);
+	if (ret)
+		return ret;
+	ln->ta_vol = ta_vol;
+	ret = ln8411_pd_request(ln);
+	if (ret)
+		return ret;
+	ret = ln8411_pump_on(ln);
+	if (ret)
+		return ret;
+	return LN8411_ENABLE_DELAY_T;
 }
 
 /* PPS requests ------------------------------------------------------------ */
@@ -918,6 +997,7 @@ static int ln8411_start(struct ln8411 *ln, int vbat)
 {
 	const struct ln8411_reg_set *set;
 	unsigned int val;
+	int adc_vbat;
 	size_t n;
 	int ret;
 
@@ -941,6 +1021,17 @@ static int ln8411_start(struct ln8411 *ln, int vbat)
 	ln->prev_iin = 0;
 	ln->prev_inc = LN8411_INC_NONE;
 	ln->ucp_retries = LN8411_MAX_UCP_RETRIES;
+	ln->window_tries = LN8411_WINDOW_TRIES;
+	ln->dumped = false;
+
+	/* Google presets from the pump's own VBAT ADC; the gauge if it fails */
+	ret = ln8411_read_adc(ln, LN8411_ADC_VBAT, &adc_vbat);
+	if (!ret && adc_vbat > LN8411_VBAT_START_MIN &&
+	    adc_vbat < LN8411_VBAT_OVP_UV) {
+		dev_info(ln->dev, "VBAT %d mV (gauge %d mV)\n",
+			 adc_vbat / 1000, vbat / 1000);
+		vbat = adc_vbat;
+	}
 
 	ret = ln8411_pd_set(ln, POWER_SUPPLY_PROP_ONLINE, LN8411_PD_PPS);
 	if (ret) {
@@ -1215,7 +1306,13 @@ static int ln8411_step(struct ln8411 *ln, const char **why)
 		if (!ret)
 			return LN8411_UCP_RETRY_T;
 	}
+	if (ret == -EIO && ln->state == LN8411_CHECK_ACTIVE) {
+		next = ln8411_start_window(ln);
+		if (next)
+			return next;
+	}
 	if (ret) {
+		ln8411_dump(ln, "not switching");
 		*why = "the pump is not switching";
 		return ret;
 	}
