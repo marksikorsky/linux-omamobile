@@ -1981,17 +1981,22 @@ static void gs201_csis_return_all(struct gs201_csis *csis,
 	spin_unlock_irqrestore(&csis->slock, flags);
 }
 
+#define DBG(fmt, ...) do { dev_info(csis->dev, "DBG " fmt "\n", ##__VA_ARGS__); msleep(300); } while (0)
+
 static int gs201_csis_start_streaming(struct vb2_queue *vq, unsigned int count)
 {
 	struct gs201_csis *csis = vb2_get_drv_priv(vq);
 	unsigned long flags;
 	int ret;
 
+	DBG("start %u bufs, sizeimage %u", count, csis->pix.sizeimage);
 	ret = gs201_csis_claim(csis);
+	DBG("claimed %d", ret);
 	if (ret)
 		goto err_return;
 
 	ret = video_device_pipeline_alloc_start(&csis->vdev);
+	DBG("pipeline %d", ret);
 	if (ret)
 		goto err_release;
 
@@ -2006,13 +2011,17 @@ static int gs201_csis_start_streaming(struct vb2_queue *vq, unsigned int count)
 	spin_unlock_irqrestore(&csis->slock, flags);
 
 	if (csis->dma_on && csis->core) {
+		DBG("next buffer done, voting INT");
 		gs201_csis_dvfs_vote(csis, csis->int_clk, "INT", fe_int_khz,
 				     &csis->int_rate_old);
+		DBG("INT voted, voting ISP-FE");
 		gs201_csis_dvfs_vote(csis, csis->fe_clk, "ISP-FE", fe_khz,
 				     &csis->fe_rate_old);
+		DBG("ISP-FE voted, scratch %u", csis->pix.sizeimage);
 		csis->scratch_size = csis->pix.sizeimage;
 		csis->scratch = dma_alloc_coherent(csis->dev, csis->scratch_size,
 						   &csis->scratch_dma, GFP_KERNEL);
+		DBG("scratch %p %pad", csis->scratch, &csis->scratch_dma);
 		if (!csis->scratch) {
 			gs201_csis_dvfs_restore(csis->fe_clk, &csis->fe_rate_old);
 			gs201_csis_dvfs_restore(csis->int_clk, &csis->int_rate_old);
@@ -2021,7 +2030,9 @@ static int gs201_csis_start_streaming(struct vb2_queue *vq, unsigned int count)
 		}
 		if (!csis->next)
 			zp_core_set_addr(csis, csis->scratch_dma);
+		DBG("addr set, routing");
 		zp_core_route(csis);
+		DBG("routed, starting LoCH");
 		zp_core_wdma_start(csis);
 	} else if (csis->dma_on) {
 		ret = gs201_csis_route(csis);
