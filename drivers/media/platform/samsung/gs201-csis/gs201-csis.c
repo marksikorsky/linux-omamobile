@@ -26,6 +26,8 @@
 #include <linux/clk.h>
 #include <linux/debugfs.h>
 #include <linux/delay.h>
+#include <linux/cma.h>
+#include <linux/dma-map-ops.h>
 #include <linux/devfreq.h>
 #include <linux/dma-mapping.h>
 #include <linux/interrupt.h>
@@ -1981,6 +1983,24 @@ static void gs201_csis_return_all(struct gs201_csis *csis,
 	spin_unlock_irqrestore(&csis->slock, flags);
 }
 
+static int dbg_scratch_mode;
+module_param(dbg_scratch_mode, int, 0644);
+MODULE_PARM_DESC(dbg_scratch_mode, "DEBUG: 0 dma_alloc_coherent, 1 no kernel mapping, 2 dma_alloc_pages, 3 cma_alloc first, then 0");
+static struct page *dbg_scratch_page;
+
+static void dbg_scratch_free(struct gs201_csis *csis)
+{
+	if (dbg_scratch_mode == 1)
+		dma_free_attrs(csis->dev, csis->scratch_size, csis->scratch,
+			       csis->scratch_dma, DMA_ATTR_NO_KERNEL_MAPPING);
+	else if (dbg_scratch_mode == 2)
+		dma_free_pages(csis->dev, csis->scratch_size, dbg_scratch_page,
+			       csis->scratch_dma, DMA_FROM_DEVICE);
+	else
+		dma_free_coherent(csis->dev, csis->scratch_size, csis->scratch,
+				  csis->scratch_dma);
+}
+
 #define DBG(fmt, ...) do { dev_info(csis->dev, "DBG " fmt "\n", ##__VA_ARGS__); msleep(300); } while (0)
 
 static int gs201_csis_start_streaming(struct vb2_queue *vq, unsigned int count)
@@ -2019,8 +2039,35 @@ static int gs201_csis_start_streaming(struct vb2_queue *vq, unsigned int count)
 				     &csis->fe_rate_old);
 		DBG("ISP-FE voted, scratch %u", csis->pix.sizeimage);
 		csis->scratch_size = csis->pix.sizeimage;
-		csis->scratch = dma_alloc_coherent(csis->dev, csis->scratch_size,
-						   &csis->scratch_dma, GFP_KERNEL);
+		switch (dbg_scratch_mode) {
+		case 1:
+			csis->scratch = dma_alloc_attrs(csis->dev, csis->scratch_size,
+							&csis->scratch_dma, GFP_KERNEL,
+							DMA_ATTR_NO_KERNEL_MAPPING);
+			break;
+		case 2:
+			dbg_scratch_page = dma_alloc_pages(csis->dev, csis->scratch_size,
+							   &csis->scratch_dma,
+							   DMA_FROM_DEVICE, GFP_KERNEL);
+			csis->scratch = dbg_scratch_page ? page_address(dbg_scratch_page) : NULL;
+			break;
+		case 3:
+			DBG("mode 3: cma_alloc only, %lu pages",
+			    (unsigned long)PAGE_ALIGN(csis->scratch_size) >> PAGE_SHIFT);
+			dbg_scratch_page = cma_alloc(dev_get_cma_area(csis->dev),
+						     PAGE_ALIGN(csis->scratch_size) >> PAGE_SHIFT,
+						     0, false);
+			DBG("cma page %p (pfn 0x%lx)", dbg_scratch_page,
+			    dbg_scratch_page ? page_to_pfn(dbg_scratch_page) : 0);
+			if (dbg_scratch_page)
+				cma_release(dev_get_cma_area(csis->dev), dbg_scratch_page,
+					    PAGE_ALIGN(csis->scratch_size) >> PAGE_SHIFT);
+			DBG("freed; now dma_alloc_coherent");
+			fallthrough;
+		default:
+			csis->scratch = dma_alloc_coherent(csis->dev, csis->scratch_size,
+							   &csis->scratch_dma, GFP_KERNEL);
+		}
 		DBG("scratch %p %pad", csis->scratch, &csis->scratch_dma);
 		if (!csis->scratch) {
 			gs201_csis_dvfs_restore(csis->fe_clk, &csis->fe_rate_old);
@@ -2055,8 +2102,7 @@ err_wdma:
 	if (csis->dma_on && csis->core) {
 		zp_core_wdma_stop(csis);
 		zp_core_unroute(csis);
-		dma_free_coherent(csis->dev, csis->scratch_size, csis->scratch,
-				  csis->scratch_dma);
+		dbg_scratch_free(csis);
 		csis->scratch = NULL;
 		gs201_csis_dvfs_restore(csis->fe_clk, &csis->fe_rate_old);
 		gs201_csis_dvfs_restore(csis->int_clk, &csis->int_rate_old);
@@ -2121,8 +2167,7 @@ static void gs201_csis_stop_streaming(struct vb2_queue *vq)
 	v4l2_subdev_disable_streams(&csis->sd, CSIS_PAD_SOURCE, BIT(0));
 	if (csis->dma_on && csis->core) {
 		zp_core_unroute(csis);
-		dma_free_coherent(csis->dev, csis->scratch_size, csis->scratch,
-				  csis->scratch_dma);
+		dbg_scratch_free(csis);
 		csis->scratch = NULL;
 		gs201_csis_dvfs_restore(csis->fe_clk, &csis->fe_rate_old);
 		gs201_csis_dvfs_restore(csis->int_clk, &csis->int_rate_old);
