@@ -30,6 +30,10 @@ properties:
     minimum: 100
     maximum: 100000
 
+  '#thermal-sensor-cells':
+    const: 0
+    description: The battery's temperature, from its thermistor.
+
   maxim,fg-model:
     $ref: /schemas/types.yaml#/definitions/uint16-array
     minItems: 32
