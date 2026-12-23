@@ -14,6 +14,7 @@
 #include <linux/power_supply.h>
 #include <linux/property.h>
 #include <linux/regmap.h>
+#include <linux/thermal.h>
 #include <linux/workqueue.h>
 
 #define MAX77779_STATUS		0x00
@@ -918,6 +919,41 @@ static bool max77779_temp_valid(struct max77779_battery *battery, struct i2c_cli
 	return rev.byte > 1 || (rev.byte == 1 && sub.byte >= 15);
 }
 
+/*
+ * The battery temperature as a sensor for the device tree's thermal zones,
+ * which can bind cooling devices to it. The zone the power supply core
+ * registers for the same reading has no trips.
+ */
+static int max77779_get_temp(struct thermal_zone_device *tz, int *temp)
+{
+	struct max77779_battery *battery = thermal_zone_device_priv(tz);
+	union power_supply_propval value;
+	int ret;
+
+	ret = power_supply_get_property(battery->supply, POWER_SUPPLY_PROP_TEMP, &value);
+	if (ret)
+		return ret;
+	/* tenths of a degree to thousandths */
+	*temp = value.intval * 100;
+	return 0;
+}
+
+static const struct thermal_zone_device_ops max77779_thermal_ops = {
+	.get_temp = max77779_get_temp,
+};
+
+static void max77779_register_thermal(struct max77779_battery *battery)
+{
+	struct thermal_zone_device *tz;
+
+	if (!battery->temp_valid)
+		return;
+	tz = devm_thermal_of_zone_register(battery->dev, 0, battery, &max77779_thermal_ops);
+	/* The gauge works without its zone; -ENODEV: no zone uses this sensor. */
+	if (IS_ERR(tz) && PTR_ERR(tz) != -ENODEV)
+		dev_warn(battery->dev, "No battery thermal zone: %pe\n", tz);
+}
+
 static int max77779_probe(struct i2c_client *client)
 {
 	struct power_supply_config config = {};
@@ -959,6 +995,7 @@ static int max77779_probe(struct i2c_client *client)
 	battery->supply = devm_power_supply_register(dev, &max77779_supply, &config);
 	if (IS_ERR(battery->supply))
 		return PTR_ERR(battery->supply);
+	max77779_register_thermal(battery);
 	INIT_DELAYED_WORK(&battery->poll, max77779_poll);
 	ret = devm_add_action_or_reset(dev, max77779_cancel_poll, battery);
 	if (ret)
