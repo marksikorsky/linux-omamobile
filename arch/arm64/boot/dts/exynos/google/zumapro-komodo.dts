@@ -386,6 +386,61 @@
 				};
 			};
 		};
+
+		/*
+		 * The battery's thermistor, the only sensor read here that
+		 * follows the case instead of the die: a long load can heat the
+		 * whole phone with the SoC zones still under 60 C. Each trip
+		 * sets one fixed level (the SoC zones' 80, 85 and 90 C rows), as
+		 * the reading moves in tenths of a degree and step_wise would
+		 * follow its noise. No critical trip: a bad reading must not
+		 * power the phone off.
+		 */
+		battery-thermal {
+			polling-delay-passive = <2000>;
+			polling-delay = <10000>;
+			thermal-sensors = <&fuel_gauge>;
+
+			trips {
+				battery_warm: battery-warm {
+					temperature = <40000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				battery_hot: battery-hot {
+					temperature = <43000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				battery_severe: battery-severe {
+					temperature = <46000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					trip = <&battery_warm>;
+					cooling-device = <&cpu7 5 5>, <&cpu4 4 4>,
+							 <&cpu0 2 2>, <&gpu 3 3>;
+				};
+
+				map1 {
+					trip = <&battery_hot>;
+					cooling-device = <&cpu7 8 8>, <&cpu4 7 7>,
+							 <&cpu0 5 5>, <&gpu 5 5>;
+				};
+
+				map2 {
+					trip = <&battery_severe>;
+					cooling-device = <&cpu7 10 10>, <&cpu4 11 11>,
+							 <&cpu0 8 8>, <&gpu 8 8>;
+				};
+			};
+		};
 	};
 
 	/* UFS VCC, switched by gpp0-1 as on stock. */
@@ -663,11 +718,12 @@
 		};
 	};
 
-	fuel-gauge@36 {
+	fuel_gauge: fuel-gauge@36 {
 		compatible = "maxim,max77779-fg";
 		reg = <0x36>;
 		shunt-resistor-micro-ohms = <2000>;
 		power-supplies = <&charger>;
+		#thermal-sensor-cells = <0>;
 		/*
 		 * The ATL pack's model (battery ID 1 kOhm; stock
 		 * zuma-komodo-battery-data.dtsi max77779,atl-1k, model
