@@ -13,6 +13,7 @@
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/linux-event-codes.h>
 #include <dt-bindings/leds/common.h>
+#include <dt-bindings/thermal/thermal.h>
 #include <dt-bindings/usb/pd.h>
 #include "../exynos-pinctrl.h"
 #include "zumapro.dtsi"
@@ -128,7 +129,7 @@
 	 * the ACPM "gpu" clock, up to 723 MHz. Every row of this board's
 	 * battery current limiter (google-bcl in stock's device tree) caps
 	 * the GPU there, and no such limiter runs here to step down from the
-	 * levels above. gpu-thermal throttles them from 85 C.
+	 * levels above. gpu-thermal throttles them from 75 C.
 	 */
 	gpu_opp: opp-table-gpu {
 		compatible = "operating-points-v2";
@@ -171,6 +172,219 @@
 
 		opp-723000000 {
 			opp-hz = /bits/ 64 <723000000>;
+		};
+	};
+
+	/*
+	 * SoC zones: a range of cooling states for every 5 C.
+	 *
+	 * step_wise goes one level down only when a poll reads hotter than the
+	 * one before, so on a phone that settles above a trip it stops where it
+	 * is: zumapro.dtsi's 80 C trip can leave a cluster one level below its
+	 * top until 95 C. Here each trip has its own lowest cooling state, which
+	 * applies whatever the trend. The next trip's is its highest, so a short
+	 * burst does not leave the clocks far below what the temperature needs.
+	 * The highest frequency each trip leaves:
+	 *
+	 *         big (cpu7)   mid (cpu4)   little (cpu0)   GPU
+	 *   75 C   2294 MHz     2130 MHz     1849 MHz        580 MHz
+	 *   80 C   1999 MHz     1795 MHz     1696 MHz        521 MHz
+	 *   85 C   1557 MHz     1328 MHz     1328 MHz        419 MHz
+	 *   90 C   1164 MHz      787 MHz      955 MHz        302 MHz
+	 *   95 C    700 MHz      357 MHz      324 MHz        150 MHz
+	 *
+	 * The 80 C CPU row is the cap of stock's battery overcurrent limiter
+	 * (batoilo in zumapro-board-bcl.dtsi). The rest are ours.
+	 */
+	thermal-zones {
+		big-thermal {
+			trips {
+				big_warm: big-warm {
+					temperature = <75000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				big_hotter: big-hotter {
+					temperature = <85000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				big_severe: big-severe {
+					temperature = <90000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					cooling-device = <&cpu7 5 8>;
+				};
+
+				map2 {
+					trip = <&big_warm>;
+					cooling-device = <&cpu7 3 5>;
+				};
+
+				map3 {
+					trip = <&big_hotter>;
+					cooling-device = <&cpu7 8 10>;
+				};
+
+				map4 {
+					trip = <&big_severe>;
+					cooling-device = <&cpu7 10 11>;
+				};
+			};
+		};
+
+		mid-thermal {
+			trips {
+				mid_warm: mid-warm {
+					temperature = <75000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				mid_hotter: mid-hotter {
+					temperature = <85000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				mid_severe: mid-severe {
+					temperature = <90000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					cooling-device = <&cpu4 4 7>;
+				};
+
+				map2 {
+					trip = <&mid_warm>;
+					cooling-device = <&cpu4 2 4>;
+				};
+
+				map3 {
+					trip = <&mid_hotter>;
+					cooling-device = <&cpu4 7 11>;
+				};
+
+				map4 {
+					trip = <&mid_severe>;
+					cooling-device = <&cpu4 11 14>;
+				};
+			};
+		};
+
+		little-thermal {
+			trips {
+				little_warm: little-warm {
+					temperature = <75000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				little_hotter: little-hotter {
+					temperature = <85000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				little_severe: little-severe {
+					temperature = <90000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					cooling-device = <&cpu0 2 5>;
+				};
+
+				map2 {
+					trip = <&little_warm>;
+					cooling-device = <&cpu0 1 2>;
+				};
+
+				map3 {
+					trip = <&little_hotter>;
+					cooling-device = <&cpu0 5 8>;
+				};
+
+				map4 {
+					trip = <&little_severe>;
+					cooling-device = <&cpu0 8 11>;
+				};
+			};
+		};
+
+		gpu-thermal {
+			polling-delay-passive = <250>;
+			polling-delay = <1000>;
+
+			trips {
+				gpu_warm: gpu-warm {
+					temperature = <75000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				gpu-alert {
+					temperature = <80000>;
+				};
+
+				gpu_hotter: gpu-hotter {
+					temperature = <85000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				gpu_severe: gpu-severe {
+					temperature = <90000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				gpu_hot: gpu-hot {
+					temperature = <95000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				map0 {
+					cooling-device = <&gpu 3 5>;
+				};
+
+				map2 {
+					trip = <&gpu_warm>;
+					cooling-device = <&gpu 2 3>;
+				};
+
+				map3 {
+					trip = <&gpu_hotter>;
+					cooling-device = <&gpu 5 8>;
+				};
+
+				map4 {
+					trip = <&gpu_severe>;
+					cooling-device = <&gpu 8 9>;
+				};
+
+				map5 {
+					trip = <&gpu_hot>;
+					cooling-device = <&gpu 9 THERMAL_NO_LIMIT>;
+				};
+			};
 		};
 	};
 
